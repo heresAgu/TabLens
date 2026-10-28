@@ -1,4 +1,4 @@
-import {clone, validate, importScore, locate, setNote, removeNote, addPosition, removePosition, portable, eventRange, setEventDynamics, mergePosition, splitPosition, timingWarning, acceptRecognition, appendRecognition, newScore, insertMeasure, removeMeasure} from './core.js';
+import {clone, validate, importScore, locate, setNote, removeNote, toggleRest, addPosition, removePosition, portable, eventRange, setEventDynamics, applyMelodySustain, mergePosition, splitPosition, timingWarning, acceptRecognition, appendRecognition, newScore, insertMeasure, removeMeasure} from './core.js';
 import {setupWorkspace,selectEditorTab,syncEditorEffects} from './workspace.js';
 import {setupLayout} from './layout.js';
 import {setupSettings} from './settings.js';
@@ -11,12 +11,18 @@ import {recognitionDialog} from './recognition.js';
 import {renderTab, renderSource, renderSourceRow, updatePlayhead} from './tab.js';
 import {createSourceViewport} from './source-viewport.js';
 import {collectReview,reviewSnapshot} from './review.js';
-import {Player, timeline, pitches, pluck, suggestedStrumSpread, suggestedStrumDynamic, effectiveDynamicLevel} from './playback.js';
-import {createGuitarInstrument} from './guitar.js';
+import {Player, timeline, pitches, suggestedStrumSpread, suggestedStrumDynamic, effectiveDynamicLevel,sustainMode,scoreArticulations} from './playback.js';
+import {articulationLabel} from './articulation.js';
+import {setupInstruments} from './instruments-ui.js';
+import {setupElectricAmp} from './amp-ui.js';
 import {dynamicCategory} from './core.js';
 import {setupVolume} from './volume.js';
 import {previousOnString, setNoteTechnique, pruneTechniques} from './techniques.js';
-import {setGraceBefore, setBend, pruneOrnaments} from './ornaments.js';
+import {setGraceBefore, setVibrato, pruneOrnaments} from './ornaments.js';
+import {previousTieNote,setNoteTie,pruneTies} from './ties.js';
+import {createBendEditor} from './bend-editor.js';
+import {fraction} from './core.js';
+import {VIBRATO_PRESETS,vibratoPreset} from './vibrato.js';
 import {CHORD_PRESETS, applyChordPreset, copyChordToNext} from './chords.js';
 import {showChordDiagram, closeChordDiagram} from './chord-diagram.js';
 
@@ -53,6 +59,7 @@ const pendingDraftWrites = new Map();
 const SAMPLE_CACHE = 'tablens.sample.';
 const SAMPLE_DRAFT_CACHE = 'tablens.sampleDraft.';
 let score, selected, wholePage = false, undo = [], redo = [], noticeTimer;
+const bendEditor=createBendEditor({getScore:()=>score,getSelection:()=>selected,commit:change=>commit(change)});
 let playingEvent = null, playbackView = null;
 let rowKey=null,nextRowKey=null,rowDirty=true;
 let reviewNavigation=[],reviewCursorKey=null;
@@ -78,14 +85,20 @@ const player = new Player(view => {
   }
   playingEvent = view.event?.id ?? null;
 });
-const guitar = createGuitarInstrument(message => { $('#sound-status').textContent = message; });
-player.instrument = guitar;
+const instruments = setupInstruments({player,select:$('#instrument'),status:$('#sound-status'),
+  defaultSelect:$('#default-score-instrument'),onChange:id=>commit(()=>{score.instrument=id;})});
+const ampUI=setupElectricAmp({getScore:()=>score,instruments,layout,
+  onChange:value=>{commit(()=>{score.electricAmp=value;},{keepPlaying:true});player.refreshInstrumentPlan();},
+  onSaveSong:()=>save(),onInstrumentChange:id=>commit(()=>{score.instrument=id;}),onLoopSelection:()=>loopTuneSelection()});
+
+function loopTuneSelection() {
+  const ids=new Set(selected?.eventIds??(selected?.eventId?[selected.eventId]:[]));
+  const indexes=score.measures.flatMap((measure,index)=>measure.events.some(event=>ids.has(event.id))||measure.id===selected?.measureId?[index]:[]);
+  const from=indexes.length?Math.min(...indexes):0,to=indexes.length?Math.max(...indexes):from;
+  player.stop();$('#range-from').value=String(from);$('#range-to').value=String(to);$('#loop').checked=true;
+  $('#play').click();notify(`循环调音：第 ${from+1}–${to+1} 小节`);
+}
 const renderVolume=setupVolume({player,getScore:()=>score,getSelection:()=>selected,commit});
-$('#instrument').addEventListener('change', event => {
-  player.stop();
-  player.instrument = event.target.value === 'guitar' ? guitar : pluck;
-  $('#sound-status').textContent = event.target.value === 'guitar' ? '首次播放会加载所需音符' : '基础合成拨弦';
-});
 
 function readiness() {
   const from = Number($('#range-from').value || 0), to = Number($('#range-to').value || score.measures.length - 1);
@@ -119,7 +132,7 @@ function applyPracticeDefaults(value=getPracticeDefaults(),resetLoop=true) {
 
 function updateNewScoreSummary() {
   const defaults=getNewScoreDefaults();
-  $('#new-score-summary').textContent=`初始设置：${defaults.timeSignature.join('/')} 拍、${defaults.tempo} BPM、标准调弦、变调夹 ${defaults.capo} 品、${defaults.sustain==='natural'?'自然延音':'按时值止音'}。可在右上角「设置 → 新建乐谱」修改默认值。`;
+  $('#new-score-summary').textContent=`初始设置：${defaults.timeSignature.join('/')} 拍、${defaults.tempo} BPM、标准调弦、变调夹 ${defaults.capo} 品、${{natural:'自然延音',timed:'按时值止音',adaptive:'旋律自动收音'}[defaults.sustain]}。可在右上角「设置 → 新建乐谱」修改默认值。`;
 }
 
 function notify(message) {
@@ -228,7 +241,7 @@ function activateSession(id) {
   if(id===activeSessionId)return true;
   const session=sessions.get(id);if(!session)return false;
   if(score&&!directEditing.confirm()){notify('请先完成或取消正在编辑的品位');return false;}
-  captureActiveSession();player.stop();
+  ampUI.flush();captureActiveSession();player.stop();
   activeSessionId=id;score=session.score;selected=session.selected;wholePage=session.wholePage;
   undo=session.undo;redo=session.redo;reviewCursorKey=session.reviewCursorKey;
   rowKey=session.rowKey;nextRowKey=session.nextRowKey;rowDirty=true;
@@ -553,6 +566,8 @@ function renderReview() {
 function render() {
   closeChordDiagram();
   if (!score) return;
+  instruments.sync(score);
+  ampUI.sync();
   renderTabs();
   rowDirty=true;
   if (practiceScoreId !== score.id || practiceMeasures!==score.measures.map(m=>m.id).join('|')) resetPracticeRange();
@@ -578,6 +593,7 @@ function render() {
   $('#time-signature').value = score.timeSignature?.join('/') ?? '';
   renderReview();
   $('#sustain').value = score.sustain ?? 'natural';
+  $('#ending-sustain').value = score.endingSustain ?? 'natural';
   $('#preview').disabled = !selected?.eventId||multiple;
   $('#play-selected').disabled=!selected?.eventId;
   if (player.state === 'stopped') readiness();
@@ -586,7 +602,7 @@ function render() {
   for(const id of ['measure-before','measure-after','measure-copy','measure-delete'])$('#'+id).disabled=!measure;
   const found = selected ? locate(score, selected.eventId, selected.noteId) : null;
   renderVolume();
-  const controls = ['#edit-string', '#edit-fret', '#apply-note', '#edit-duration', '#event-sustain', '#event-dynamics', '#note-dynamics', '#unify-dynamics', '#add-note', '#delete-note', '#note-technique', '#slide-ratio', '#grace-string', '#grace-fret', '#grace-articulation', '#grace-lead', '#apply-grace', '#remove-grace', '#bend-semitones', '#bend-reach', '#bend-release', '#add-position', '#add-position-before', '#delete-position', '#set-rest', '#merge-position', '#split-position', '#retry-measure', '#incomplete-measure', '#chord-preset', '#apply-chord', '#copy-chord', '#chord-label', '#strum-direction', '#strum-speed', '#strum-volume', '#strum-volume-auto'];
+  const controls = ['#edit-string', '#edit-fret', '#apply-note', '#edit-duration', '#custom-duration', '#apply-custom-duration', '#event-sustain', '#event-dynamics', '#note-dynamics', '#unify-dynamics', '#add-note', '#delete-note', '#note-technique', '#slide-ratio', '#grace-string', '#grace-fret', '#grace-articulation', '#grace-lead', '#apply-grace', '#remove-grace', '#bend-semitones', '#bend-reach', '#bend-release', '#add-position', '#add-position-before', '#delete-position', '#set-rest', '#merge-position', '#split-position', '#retry-measure', '#incomplete-measure', '#chord-preset', '#apply-chord', '#copy-chord', '#chord-label', '#strum-direction', '#strum-speed', '#strum-volume', '#strum-volume-auto'];
   for (const key of controls) $(key).disabled = !found;
   $('#chord-list').replaceChildren();
   $('#chord-label').value = '';
@@ -599,7 +615,10 @@ function render() {
   $('#slide-controls').hidden = true;
   $('#technique-origin').textContent = '选中音符后设置技巧。';
   $('#grace-info').textContent = '先选中主音。';
-  $('#bend-info').textContent = '先选中非空弦音符。';
+  bendEditor.sync(null);
+  $('#vibrato-preset').value='';
+  $('#vibrato-info').textContent='先选中非空弦音符。';
+  for(const field of ['preset','depth','rate','delay'])$('#vibrato-'+field).disabled=true;
   for (const button of document.querySelectorAll('[data-slide-ratio]')) button.disabled = true;
   if(multiple){for(const key of controls)$(key).disabled=true;$('#editor-title').textContent='批量选择';$('#editor-position').textContent='使用谱面上方的工具修改时值、力度或删除';$('#editor-badge').textContent=`${selected.noteIds.length} 个音`;syncEditorEffects(null,null);return;}
   if (!found) {
@@ -627,9 +646,20 @@ function render() {
   $('#edit-string').value = note?.string ?? selected.string;
   $('#edit-fret').value = note ? (note.fret ?? '') : 0;
   $('#apply-note').textContent = note ? '应用修改' : '添加到这个位置';
+  for(const option of $('#edit-duration').querySelectorAll('[data-current-duration]'))option.remove();
+  if(event.duration&&![...$('#edit-duration').options].some(o=>o.value===event.duration)){
+    const option=new Option(event.duration+' · 自定义时值',event.duration);option.dataset.currentDuration='true';$('#edit-duration').append(option);
+  }
   $('#edit-duration').value = event.duration ?? '';
+  $('#custom-duration').value=event.duration??'';
   $('#event-sustain').value = event.sustain ?? 'inherit';
   $('#event-sustain').disabled = !event.notes.length;
+  const finalPosition=score.measures.flatMap(measure=>measure.events).findLast(position=>position.notes.length);
+  const ending=event===finalPosition&&!$('#loop').checked;
+  const inherited=sustainMode({}, {sustain:score.sustain??'natural',endingSustain:score.endingSustain??'natural'},ending);
+  const hint=inherited==='adaptive'?scoreArticulations(score,(Number($('#tempo').value)||80)*Number($('#speed').value)).get(event.id):null;
+  $('#event-sustain option[value="inherit"]').textContent=`跟随设置 · ${inherited==='adaptive'?'自动（'+articulationLabel(hint)+'）':inherited==='natural'?'自然延音':'按时值止音'}${ending?'（曲末）':''}`;
+  $('#event-sustain').title=event.sustain?'此位置已单独设置，会覆盖默认止音和曲末收尾。':hint?`自动建议：${hint.reason}；${hint.kind==='held'?'保留落点余音，在下一段旋律起音时平滑收掉。停顿需完全静音时可手动选按时值止音。':hint.kind==='strum'?'保留各弦余音，同弦新音接替。':'按时值及时收音。'}这不是对乐句的确定识别。`:'采用'+(ending?'曲末收尾':'默认止音')+'；循环时不采用曲末收尾规则。';
   const automaticDynamics = !!event.strum?.autoDynamics;
   $('#event-dynamics option[value="auto"]').disabled = !automaticDynamics;
   $('#event-dynamics option[value="auto"]').textContent = `自动（当前：${suggestedStrumDynamic(score,event)==='soft'?'轻':'中'}）`;
@@ -641,11 +671,13 @@ function render() {
   $('#delete-note').disabled = !note;
   const previous = note && previousOnString(score, event.id, note.string);
   $('#note-technique').disabled = !note || !previous || !!note.graceBefore;
-  $('#note-technique').value = note?.technique?.type ?? '';
+  $('#note-technique').value = note?.tieFromNoteId ? 'tie' : note?.technique?.type ?? '';
   $('#technique-origin').textContent = previous ? `从 ${previous.note.string} 弦 ${previous.note.fret ?? '?'} 品到当前 ${note.fret ?? '?'} 品；只影响这一根弦。` : '这根弦前面没有可连接的音。';
   $('#note-technique option[value="hammer"]').disabled = !previous || note.fret === null || previous.note.fret === null || note.fret <= previous.note.fret;
   $('#note-technique option[value="pull"]').disabled = !previous || note.fret === null || previous.note.fret === null || note.fret >= previous.note.fret;
   $('#note-technique option[value="slide"]').disabled = !previous || note.fret === null || previous.note.fret === null || note.fret === previous.note.fret;
+  const tiePrevious=note?previousTieNote(score,event.id,note.string):null;
+  $('#note-technique option[value="tie"]').disabled=!note||!tiePrevious||note.fret===null||note.fret!==tiePrevious.fret||!!note.graceBefore||!!event.strum;
   $('#slide-controls').hidden = note?.technique?.type !== 'slide';
   $('#slide-ratio').value = String(Math.round(100 * (note?.technique?.ratio ?? 0.2)));
   $('#slide-ratio-value').textContent = `${$('#slide-ratio').value}%`;
@@ -653,21 +685,24 @@ function render() {
   for (const button of document.querySelectorAll('[data-slide-ratio]')) button.disabled = note?.technique?.type !== 'slide';
   $('#grace-string').value = String(note?.graceBefore?.string ?? note?.string ?? 1);
   $('#grace-fret').value = String(note?.graceBefore?.fret ?? Math.max(0, (note?.fret ?? 2) - 2));
-  $('#grace-articulation').value = note?.graceBefore?.articulation ?? 'pick';
+  $('#grace-articulation').value = note?.graceBefore?.articulation ?? 'slide';
   $('#grace-lead').value = String(note?.graceBefore?.leadBeats ?? 0.125);
   $('#apply-grace').textContent = note?.graceBefore ? '修改倚音' : '添加倚音';
-  $('#apply-grace').disabled = !note || note.fret === null || !!note.technique;
+  $('#apply-grace').disabled = !note || note.fret === null || !!note.technique || !!note.tieFromNoteId;
   $('#remove-grace').disabled = !note?.graceBefore;
-  $('#grace-info').textContent = note?.technique ? '这颗音已连接上一音；先移除该连接才能加倚音。' :
+  $('#grace-info').textContent = note?.technique||note?.tieFromNoteId ? '这颗音已连接上一音；先移除该连接才能加倚音。' :
     note?.graceBefore ? '小音提前响起，主音仍落在原拍点。' : '可为选中的主音添加一个小音。';
-  $('#bend-semitones').value = String(note?.bend?.semitones ?? '');
-  $('#bend-reach').value = String(note?.bend?.reachRatio ?? 0.35);
-  $('#bend-release').checked = !!note?.bend?.release;
-  $('#bend-semitones').disabled = !note || note.fret === null || note.fret === 0;
-  $('#bend-reach').disabled = !note?.bend;
-  $('#bend-release').disabled = !note?.bend;
-  $('#bend-info').textContent = note?.fret === 0 ? '普通推弦需要按住非空弦品位。' :
-    note?.bend ? '只改变这颗音的音高，不改变谱上的品位。' : '选好幅度即可给当前音符加推弦。';
+  bendEditor.sync(note);
+  $('#vibrato-preset').disabled=!note||note.fret===null||note.fret===0;
+  $('#vibrato-preset').value=vibratoPreset(note?.vibrato);
+  for(const field of ['depth','rate','delay']) {
+    $('#vibrato-'+field).value=String(note?.vibrato?.[field]??VIBRATO_PRESETS.standard[field]);
+    $('#vibrato-'+field).disabled=!note?.vibrato;
+  }
+  $('#vibrato-info').textContent=note?.fret===0?'手指揉弦需要按住非空弦品位。':note?.vibrato?
+    '只影响选中音；推弦到位后开始，回落前结束。不改变时值，短音可能来不及展开。':
+    '标准沿用之前试听的效果；开启后可调幅度、速度与等待时间。';
+
   $('#add-note').disabled = event.notes.length >= 6;
   $('#copy-chord').disabled = event.notes.length < 2 || event.notes.some(item => item.fret === null);
   $('#chord-label').disabled = event.notes.length < 2 && !event.chordPending;
@@ -695,8 +730,8 @@ function render() {
   syncEditorEffects(note,event);
 }
 
-function commit(action) {
-  player.stop();
+function commit(action,{keepPlaying=false}={}) {
+  if(!keepPlaying)player.stop();
   const previous = clone(score), previousSelection = clone(selected);
   try {
     action();
@@ -704,7 +739,7 @@ function commit(action) {
       if(event.notes.length >= 2 || !event.chordName)delete event.chordPending;
       if (event.notes.length < 2 && !event.chordPending) { delete event.strum; delete event.chordName; }
     }
-    const removedTechniques = pruneTechniques(score) + pruneOrnaments(score);
+    const removedTechniques = pruneTechniques(score) + pruneOrnaments(score) + pruneTies(score);
     validate(score);
     undo.push({score: previous, selected: previousSelection});
     if (undo.length > 40) undo.shift();
@@ -722,10 +757,13 @@ function commit(action) {
 }
 
 function history(direction) {
+  ampUI.flush();
   const from = direction === 'undo' ? undo : redo;
   const to = direction === 'undo' ? redo : undo;
   if (!from.length) return;
-  player.stop();
+  const withoutTone=value=>{const {electricAmp,modifiedAt,...rest}=value;return JSON.stringify(rest);};
+  const toneOnly=withoutTone(score)===withoutTone(from.at(-1).score);
+  if(!toneOnly)player.stop();
   to.push({score: clone(score), selected: clone(selected)});
   const state = from.pop();
   score = state.score;
@@ -735,6 +773,7 @@ function history(direction) {
   selected = state.selected;
   stash();
   render();
+  if(toneOnly)player.refreshInstrumentPlan();
 }
 
 function toDataUrl(blob) {
@@ -758,6 +797,7 @@ async function hydrate(document) {
 }
 
 function replace(document, persist=true) {
+  ampUI.flush();
   if(sessions.has(document.id)){activateSession(document.id);return;}
   if(score&&!directEditing.confirm()){notify('请先完成或取消正在编辑的品位');return;}
   captureActiveSession();
@@ -837,6 +877,7 @@ async function libraryRequest(path,value) {
   const data=await response.json();if(!response.ok)throw new Error(data.error ?? '乐谱库操作失败');return data;
 }
 async function save(document=score) {
+  if(document?.id===score?.id)ampUI.flush();
   if(!document)return;
   if(saving)throw new Error('另一份乐谱正在保存，请稍后重试');
   saving=true;$('#save-file').disabled=true;
@@ -1197,6 +1238,15 @@ $('#sustain').addEventListener('change', event => {
   const value = event.target.value;
   commit(() => { score.sustain = value; });
 });
+$('#ending-sustain').addEventListener('change', event => {
+  const value = event.target.value;
+  commit(() => { score.endingSustain = value; });
+});
+$('#clear-solo-sustain').addEventListener('click',()=>{
+  let overrides=0;
+  commit(()=>{overrides=applyMelodySustain(score);});
+  notify('已启用旋律自动收音：参考周围节奏保留落点余音，曲末自然延音'+(overrides?`；${overrides}处手动设置保留，选“跟随设置”可采用自动建议`:'')+'，可撤销');
+});
 $('#event-sustain').addEventListener('change', event => {
   if (!selected) return;
   const value = event.target.value;
@@ -1237,7 +1287,10 @@ $('#note-dynamics').addEventListener('change', event => {
 $('#note-technique').addEventListener('change', event => {
   if (!selected?.noteId) return;
   const type = event.target.value;
-  commit(() => setNoteTechnique(score, selected.eventId, selected.noteId, type, Number($('#slide-ratio').value) / 100));
+  commit(() => {
+    if(type==='tie')setNoteTie(score,selected.eventId,selected.noteId);
+    else{setNoteTie(score,selected.eventId,selected.noteId,false);setNoteTechnique(score,selected.eventId,selected.noteId,type,Number($('#slide-ratio').value)/100);}
+  });
 });
 $('#slide-ratio').addEventListener('input', event => {
   $('#slide-ratio-value').textContent = `${event.target.value}%`;
@@ -1261,15 +1314,22 @@ $('#apply-grace').addEventListener('click', () => {
 $('#remove-grace').addEventListener('click', () => {
   if (selected?.noteId) commit(() => setGraceBefore(score, selected.eventId, selected.noteId, null));
 });
-function applyBend() {
-  if (!selected?.noteId) return;
-  const value = $('#bend-semitones').value;
-  commit(() => setBend(score, selected.eventId, selected.noteId, value ? {
-    semitones: Number(value), reachRatio: Number($('#bend-reach').value),
-    release: $('#bend-release').checked} : null));
-}
-for (const selector of ['#bend-semitones', '#bend-reach', '#bend-release'])
-  $(selector).addEventListener('change', applyBend);
+$('#apply-custom-duration').addEventListener('click',()=>{
+  if(!selected?.eventId)return;
+  const value=$('#custom-duration').value.trim();
+  commit(()=>{const duration=fraction(value);if(duration===null||duration>1)throw new Error('请填不超过1的正分数，例如1/24');locate(score,selected.eventId).event.duration=value;});
+});
+$('#vibrato-preset').addEventListener('change',event=>{
+  if(!selected?.noteId)return;
+  const settings=VIBRATO_PRESETS[event.target.value];
+  commit(()=>setVibrato(score,selected.eventId,selected.noteId,settings??null));
+});
+for(const field of ['depth','rate','delay'])$('#vibrato-'+field).addEventListener('change',()=>{
+  if(!selected?.noteId)return;
+  const inputs=['depth','rate','delay'].map(key=>[key,$('#vibrato-'+key).value]);
+  if(inputs.some(([,value])=>!value.trim())){$('#edit-error').textContent='请填写揉弦的幅度、速度和等待时间';return;}
+  commit(()=>setVibrato(score,selected.eventId,selected.noteId,Object.fromEntries(inputs.map(([key,value])=>[key,Number(value)]))));
+});
 $('#apply-dynamics').addEventListener('click', () => {
   const scope = $('#dynamics-scope').value, value = $('#batch-dynamics').value;
   if(scope==='selection'&&selected?.kind==='multi'){
@@ -1299,11 +1359,7 @@ $('#delete-position').addEventListener('click', () => {
 });
 $('#set-rest').addEventListener('click', () => {
   if (!selected) return;
-  commit(() => {
-    const event = locate(score, selected.eventId).event;
-    if (event.notes.length) throw new Error('先移除音符，才能将这个位置设为休止');
-    event.kind = event.kind === 'rest' ? 'unknown' : 'rest';
-  });
+  commit(() => toggleRest(score, selected.eventId));
 });
 $('#merge-position').addEventListener('click', () => {
   if (!selected) return;
@@ -1398,7 +1454,8 @@ $('#play').addEventListener('click', async () => {
     if(player.state==='paused'){await player.play(player.data,player.options);return;}
     const bpm = Number($('#tempo').value) * Number($('#speed').value);
     await player.play(timeline(score, bpm, {from: Number($('#range-from').value), to: Number($('#range-to').value)}),
-      {loop: $('#loop').checked, countIn: $('#count-in').checked, metronome: $('#metronome').checked, sustain: score.sustain ?? 'natural'});
+      {loop: $('#loop').checked, countIn: $('#count-in').checked, metronome: $('#metronome').checked,
+        sustain: score.sustain ?? 'natural', endingSustain: score.endingSustain ?? 'natural'});
   } catch (error) {
     if (error.eventId) choose(error.eventId, null);
     notify(error.message);
@@ -1409,7 +1466,8 @@ $('#play-selected').addEventListener('click',async()=>{
     if(!selected?.eventId)return;
     const bpm=Number($('#tempo').value)*Number($('#speed').value);
     const data=timeline(score,bpm,{from:Number($('#range-from').value),to:Number($('#range-to').value),startEventId:selected.eventId});
-    player.stop();await player.play(data,{loop:$('#loop').checked,countIn:$('#count-in').checked,metronome:$('#metronome').checked,sustain:score.sustain??'natural'});
+    player.stop();await player.play(data,{loop:$('#loop').checked,countIn:$('#count-in').checked,metronome:$('#metronome').checked,
+      sustain:score.sustain??'natural',endingSustain:score.endingSustain??'natural'});
   }catch(error){if(error.eventId)choose(error.eventId,null);notify(error.message);}
 });
 $('#stop').addEventListener('click', () => player.stop());
@@ -1579,13 +1637,7 @@ async function availableSamples() {
   return samples;
 }
 async function selectAvailableInstrument() {
-  try {
-    const response=await fetch('/audio/guitar/manifest.json');
-    if(response.ok && Array.isArray((await response.json()).samples))return;
-  }catch{}
-  $('#instrument').value='synth';
-  player.instrument=pluck;
-  $('#sound-status').textContent='未安装本地吉他音源，已切换基础合成拨弦';
+  await instruments.initialize();
 }
 async function start() {
   try {

@@ -169,7 +169,7 @@ button.danger:hover:not(:disabled) {
 /* Contextual controls stay near the selected note, like an effect inspector. */
 .editor-effect-toolbar {
   display: grid;
-  grid-template-columns: repeat(5,minmax(0,1fr));
+  grid-template-columns: repeat(6,minmax(0,1fr));
   gap: 2px;
   padding: 5px 10px 7px;
   border-bottom: 1px solid var(--ui-border);
@@ -616,6 +616,24 @@ dialog .panel-heading { flex: none; align-items: flex-start; }
 .measure-overview-gap.drag-target button { border-color: var(--ui-accent); background: var(--ui-accent-soft); }
 .measure-drag-ghost { z-index: 100; border-radius: var(--ui-radius); background: var(--ui-surface); color: var(--ui-strong); }
 @media (hover: none) { .measure-overview-actions { opacity: 1; pointer-events: auto; } }
+
+/* Curve editing stays inside the note inspector and shares its theme. */
+#bend-advanced { grid-column: 1 / -1; min-width: 0; }
+#bend-curve { display: block; width: 100%; max-height: 170px; color: var(--ui-muted); touch-action: none; }
+#bend-curve text { fill: currentColor; font: 10px "Segoe UI",sans-serif; }
+#bend-curve .bend-grid { stroke: var(--ui-border); stroke-width: 1; }
+#bend-curve .bend-polyline { stroke: var(--ui-accent); stroke-width: 2; }
+#bend-curve circle { fill: var(--ui-surface); stroke: var(--ui-accent); stroke-width: 2; cursor: move; }
+#bend-curve circle:focus { outline: none; fill: var(--ui-accent); stroke: var(--ui-strong); }
+.bend-points { width: 100%; border-collapse: collapse; font-size: 11px; }
+.bend-points th { font-weight: 400; color: var(--ui-muted); text-align: left; }
+.bend-points td { padding: 2px; }
+.bend-points input { width: 100%; min-width: 40px; height: 27px; padding: 3px 5px; }
+.bend-points button { padding: 2px 6px; min-width: 24px; }
+.tuplet-number { font: italic 12px "Segoe UI",sans-serif; fill: currentColor; }
+.tie-marker { fill: none; stroke: var(--ui-muted); stroke-width: 1.4; pointer-events: none; }
+.rhythm-menu { max-height: min(440px,80vh); overflow-y: auto; }
+
 @media (max-width: 550px) {
   #measure-overview-list { grid-template-columns: 1fr; }
   #settings-dialog .settings-page:not([hidden]) { padding-right: 0; }

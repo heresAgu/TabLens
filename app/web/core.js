@@ -1,6 +1,9 @@
 import {validateTechniques, setNoteTechnique} from './techniques.js';
 import {validateOrnaments} from './ornaments.js';
+import {validateTies,setNoteTie} from './ties.js';
 import {isAgentFormat, normalizeAgentDraft} from './agent-format.js';
+import {INSTRUMENT_IDS} from './instrument-bank.js';
+import {validateAmp} from './amp-settings.js';
 // Stable, portable score data. All views edit this model, never the picture.
 export const SCHEMA = 'tablens.score';
 export const clone = value => structuredClone(value);
@@ -33,6 +36,12 @@ export function setEventDynamics(score, eventIds, value) {
   }
 }
 
+export function applyMelodySustain(score) {
+  score.sustain = 'adaptive';
+  score.endingSustain = 'natural';
+  return score.measures.flatMap(measure=>measure.events).filter(event=>event.sustain!==undefined).length;
+}
+
 export function fraction(value) {
   if (value == null) return null;
   if (typeof value !== 'string' || !/^\d+(?:\/\d+)?$/.test(value)) throw new Error('时值格式无效');
@@ -44,7 +53,10 @@ export function fraction(value) {
 export function validate(score) {
   if (!score || score.schema !== SCHEMA || score.version !== 1 || !Array.isArray(score.measures)) throw new Error('不是可打开的 TabLens 乐谱');
   if (typeof score.title !== 'string' || !Array.isArray(score.sources)) throw new Error('乐谱信息不完整');
-  if (score.sustain !== undefined && !['natural', 'timed'].includes(score.sustain)) throw new Error('全谱延音设置无效');
+  if (score.sustain !== undefined && !['natural', 'timed', 'adaptive'].includes(score.sustain)) throw new Error('全谱延音设置无效');
+  if (score.endingSustain !== undefined && !['natural', 'timed', 'inherit'].includes(score.endingSustain)) throw new Error('结尾收尾设置无效');
+  if (score.instrument !== undefined && !INSTRUMENT_IDS.includes(score.instrument)) throw new Error('乐谱音色无效');
+  validateAmp(score.electricAmp);
   const seen = new Set();
   for (const measure of score.measures) {
     if (!Array.isArray(measure.events)) throw new Error('小节数据不完整');
@@ -86,6 +98,7 @@ export function validate(score) {
   }
   validateTechniques(score);
   validateOrnaments(score);
+  validateTies(score);
   return score;
 }
 
@@ -105,7 +118,7 @@ export function importScore(raw) {
     capo: meta.capo ?? null, tuningMidi: [64, 59, 55, 50, 45, 40], tuningOrigin: 'standard-default',
     sources: raw.sources ? clone(raw.sources) : source ? [clone(source)] : [],
     issues: raw.uncertain_items ?? [], measures: []};
-  const pendingTechniques = [];
+  const pendingTechniques = [],pendingTies=[];
   for (const [mi, measure] of raw.measures.entries()) {
     if (!Array.isArray(measure.events)) throw new Error('请打开包含音符位置的识别结果');
     const number = measure.number ?? mi + 1;
@@ -128,6 +141,9 @@ export function importScore(raw) {
         item.notes.push({id: noteId, string: note.string, fret: note.fret ?? null,
           source: mapped ? {pageId, box: mapped} : null,
           ...(note.dynamics !== undefined ? {dynamics: note.dynamics} : {})});
+        for(const key of ['bend','vibrato'])if(note[key]!==undefined)item.notes.at(-1)[key]=clone(note[key]);
+        if(note.graceBefore)item.notes.at(-1).graceBefore={...clone(note.graceBefore),id:noteId+'-grace'};
+        if(agentDraft&&note.tie)pendingTies.push({eventId,noteId,where:`第${number}小节第${ei+1}个位置第${note.string}弦`});
         if (agentDraft && note.technique) pendingTechniques.push({eventId, noteId,
           technique: note.technique, measureNumber: number, position: ei + 1, string: note.string});
       }
@@ -142,6 +158,9 @@ export function importScore(raw) {
     } catch (error) {
       throw new Error(`第${pending.measureNumber}小节第${pending.position}个位置的第${pending.string}弦技巧：${error.message}`);
     }
+  }
+  for(const pending of pendingTies){
+    try{setNoteTie(score,pending.eventId,pending.noteId);}catch(error){throw new Error(pending.where+'：'+error.message);}
   }
   renumberMeasures(score);
   return validate(score);
@@ -181,6 +200,18 @@ export function removeNote(score, eventId, noteId) {
   if (found.event.notes.length < 2 && !found.event.chordPending) { delete found.event.strum; delete found.event.chordName; }
 }
 
+export function toggleRest(score, eventId) {
+  const event = locate(score, eventId)?.event;
+  if (!event) throw new Error('先选择一个演奏位置');
+  if (event.notes.length) throw new Error('先移除音符，才能将这个位置设为休止');
+  event.kind = event.kind === 'rest' ? 'unknown' : 'rest';
+  if (event.kind === 'rest') {
+    delete event.chordName;
+    delete event.chordPending;
+    delete event.strum;
+  }
+}
+
 export function addPosition(score, measureId, afterEventId, placement = 'after') {
   const measure = score.measures.find(m => m.id === measureId);
   if (!measure) throw new Error('小节不存在');
@@ -207,10 +238,14 @@ export function newScore(title = '未命名编曲', defaults = {}) {
   if(!Number.isInteger(tempo)||tempo<20||tempo>300||!Array.isArray(timeSignature)||timeSignature.length!==2||
     !Number.isInteger(timeSignature[0])||timeSignature[0]<1||timeSignature[0]>32||
     ![1,2,4,8,16,32].includes(timeSignature[1])||!Number.isInteger(capo)||capo<0||capo>24||
-    (defaults.sustain!==undefined&&!['natural','timed'].includes(defaults.sustain)))throw new Error('新建乐谱设置无效');
+    (defaults.sustain!==undefined&&!['natural','timed','adaptive'].includes(defaults.sustain))||
+    (defaults.endingSustain!==undefined&&!['natural','timed','inherit'].includes(defaults.endingSustain))||
+    (defaults.instrument!==undefined&&!INSTRUMENT_IDS.includes(defaults.instrument)))throw new Error('新建乐谱设置无效');
   const score={schema:SCHEMA,version:1,id:id('score'),title,tempo,timeSignature:[...timeSignature],capo,
     tuningMidi:[64,59,55,50,45,40],tuningOrigin:'standard-default',sources:[],measures:[]};
   if(defaults.sustain!==undefined)score.sustain=defaults.sustain;
+  if(defaults.endingSustain!==undefined)score.endingSustain=defaults.endingSustain;
+  if(defaults.instrument!==undefined)score.instrument=defaults.instrument;
   insertMeasure(score);
   return score;
 }
@@ -236,6 +271,8 @@ export function insertMeasure(score, anchorId = null, placement = 'after', copy 
       if(note.technique && copiedNoteIds.has(note.technique.fromNoteId))
         note.technique.fromNoteId = copiedNoteIds.get(note.technique.fromNoteId);
       else delete note.technique;
+      if(note.tieFromNoteId&&copiedNoteIds.has(note.tieFromNoteId))note.tieFromNoteId=copiedNoteIds.get(note.tieFromNoteId);
+      else delete note.tieFromNoteId;
     }
   }
   const at=Math.max(0,index+(placement==='before'?0:1));

@@ -1,11 +1,12 @@
 // Playback preferences belong to this browser, not to the score file.
+import {INSTRUMENT_IDS} from './instrument-bank.js';
 const STRUM_CONTRAST_KEY = 'tablens.autoStrumContrast.v1';
 const NEW_SCORE_KEY = 'tablens.newScoreDefaults.v1';
 const PRACTICE_KEY = 'tablens.practiceDefaults.v1';
 const SOURCE_FOLLOW_KEY = 'tablens.sourceFollowMode.v1';
 const SOURCE_PREVIEW_KEY = 'tablens.sourcePreview.v1';
 export const STRUM_CONTRAST_CHOICES = ['off', 'subtle', 'standard', 'strong'];
-export const DEFAULT_NEW_SCORE = Object.freeze({tempo:80,timeSignature:[4,4],capo:0,sustain:'natural'});
+export const DEFAULT_NEW_SCORE = Object.freeze({tempo:80,timeSignature:[4,4],capo:0,sustain:'natural',endingSustain:'natural',instrument:'guitar'});
 export const DEFAULT_PRACTICE = Object.freeze({speed:'1',countIn:false,metronome:false});
 
 function readObject(key) {
@@ -21,19 +22,22 @@ export function getNewScoreDefaults() {
       Number.isInteger(saved.timeSignature[0])&&saved.timeSignature[0]>=1&&saved.timeSignature[0]<=32&&
       [1,2,4,8,16,32].includes(saved.timeSignature[1])?[...saved.timeSignature]:[...DEFAULT_NEW_SCORE.timeSignature],
     capo:Number.isInteger(saved.capo)&&saved.capo>=0&&saved.capo<=24?saved.capo:DEFAULT_NEW_SCORE.capo,
-    sustain:['natural','timed'].includes(saved.sustain)?saved.sustain:DEFAULT_NEW_SCORE.sustain
+    sustain:['natural','timed','adaptive'].includes(saved.sustain)?saved.sustain:DEFAULT_NEW_SCORE.sustain,
+    endingSustain:['natural','timed','inherit'].includes(saved.endingSustain)?saved.endingSustain:DEFAULT_NEW_SCORE.endingSustain,
+    instrument:INSTRUMENT_IDS.includes(saved.instrument)?saved.instrument:DEFAULT_NEW_SCORE.instrument
   };
 }
 
 export function setNewScoreDefaults(value) {
-  const {tempo,timeSignature,capo,sustain}=value;
+  const {tempo,timeSignature,capo,sustain,endingSustain='natural',instrument='guitar'}=value;
   if(!Number.isInteger(tempo)||tempo<20||tempo>300||
     !Array.isArray(timeSignature)||timeSignature.length!==2||
     !Number.isInteger(timeSignature[0])||timeSignature[0]<1||timeSignature[0]>32||
     ![1,2,4,8,16,32].includes(timeSignature[1])||
-    !Number.isInteger(capo)||capo<0||capo>24||!['natural','timed'].includes(sustain))
+    !Number.isInteger(capo)||capo<0||capo>24||!['natural','timed','adaptive'].includes(sustain)||
+    !['natural','timed','inherit'].includes(endingSustain)||!INSTRUMENT_IDS.includes(instrument))
     throw new Error('新建乐谱默认值无效');
-  try { localStorage.setItem(NEW_SCORE_KEY,JSON.stringify({tempo,timeSignature,capo,sustain})); } catch {}
+  try { localStorage.setItem(NEW_SCORE_KEY,JSON.stringify({tempo,timeSignature,capo,sustain,endingSustain,instrument})); } catch {}
 }
 
 export function getPracticeDefaults() {

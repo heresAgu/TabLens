@@ -1,12 +1,14 @@
 # TabLens
 
-把识别得到的吉他六线谱变成可编辑、可跟练的乐谱。当前支持 TAB 编辑、节奏设置和播放跟随。
+把识别得到的吉他六线谱变成可编辑、可跟练的乐谱。支持原图对照、多文件编辑与播放跟随；可设置扫弦、击勾弦、滑弦、倚音、推弦曲线、揉弦和跨小节延音，也可为每首歌保存电吉他调音台设置。
 
 ## 从 GitHub 克隆后
 
 先安装 Python 依赖：`python -m pip install -r requirements.txt`。Windows 可双击 `启动TabLens.cmd`，也可运行 `python app/server.py --open-browser`；打开地址为 `http://127.0.0.1:8765`。Node.js 仅用于开发测试，测试前运行 `npm ci`。
 
 公开仓库包含程序、提示词／实验代码和播放器实际使用的处理后吉他 WAV 采样。个人乐谱库、识别结果、歌曲图片/PDF/MP3、原始 AIFF 录音和实验输出不上传。克隆后首次打开空白乐谱，默认可用吉他采样播放；采样来源与处理方式见 `AUDIO_CREDITS.md`。切勿把 API 密钥放进代码或提交记录。
+
+可选安装民谣钢弦、电吉他及音箱模型：双击 `安装吉他音源.cmd`，或运行 `python app/install_instruments.py`，安装后刷新页面，在播放设置的“音色”中选择。新音源使用官方完整 WAV／无损 FLAC，首次安装需下载较大的录音包；这些录音和可选模型存放在本机，不随 Git 提交。原有音源仍可使用。
 
 ## 使用
 
@@ -29,6 +31,10 @@
 
 具体的选音、编曲、扫弦、技巧、批量修改、保存与恢复操作见 [完整使用手册](docs/USER_GUIDE.md)。
 
+选择的音色会随当前乐谱保存；“设置 → 新建乐谱”可指定新谱默认音色。在其他电脑上缺少对应采样包时，会临时使用可用音源，并保留文件中的原音色选择。
+
+选择电吉他后，点击“调音台”或切换“音色”模式，边播放乐谱边调整琴型、拾音位置、音箱、均衡与空间效果。当前支持原版 FSBS 琴桥，以及 Telecaster、Les Paul 各自的琴颈／琴桥独立采样；可用选项取决于本机安装的音源。Ctrl+S 直接保存本曲音色，无需先创建预设；想在其他歌曲复用时，再存入“我的音色”。更新预设不会改变其他歌曲。详细步骤、旋钮含义和保存范围见 [音源、拾音器与调音台](docs/USER_GUIDE.md#音源拾音器与调音台)。
+
 ## 开发验证
 
 ```text
@@ -42,6 +48,8 @@ npm run test:ui
 npm run test:playback
 npm run test:techniques
 npm run test:ornaments
+npm run test:vibrato
+npm run test:expressive
 npm run test:library
 npm run test:practice
 npm run test:sustain
@@ -50,9 +58,11 @@ npm run test:recognition
 python -m unittest discover -s app/tests -p test_audio_preparation.py
 python -m unittest discover -s app/tests -p test_recognition.py
 python -m unittest discover -s app/tests -p test_pdf_import.py
+python -m unittest discover -s app/tests -p test_local_electric.py
+python -m unittest discover -s app/tests -p test_tone_library.py
 ```
 
-`npm test`、`npm run test:public` 和 `npm run test:layout-pdf` 可在公开仓库的克隆环境运行；`test:public` 需要先启动本地服务和安装 Chrome。其他浏览器测试及部分 Python 识别测试使用未上传的 Duvet/Lullaby 谱图，仅适合放回相应测试素材后的开发环境。浏览器验证使用本机 Chrome，并要求本地服务已启动；这些测试不调用识别 API。
+`npm test`、`npm run test:public` 和 `npm run test:layout-pdf` 可在公开仓库的克隆环境运行；`test:public` 需要先启动本地服务和安装 Chrome。其余浏览器测试按功能可能需要可选音源，部分识别测试还需要未上传的 Duvet/Lullaby 谱图，仅适合装好相应素材的开发环境。浏览器验证使用本机 Chrome，并要求本地服务已启动；这些测试不调用识别 API。
 
 音色扩展入口：`app/web/playback.js` 的 `Player(update, instrument)` 接受可替换的发声函数。未来采样音源接收音高、开始时间、时长及音量，并返回停止函数；循环、节拍器和光标不需要随音源重写。
 

@@ -9,6 +9,7 @@ const errors = [];
 page.on('pageerror',error=>errors.push(error.message));
 try {
   await page.goto('http://127.0.0.1:8765');
+  await page.waitForFunction(()=>document.querySelector('.measure-card'));
   const score = {
     schema:'tablens.score',version:1,id:'ornaments-ui',title:'倚音推弦测试',
     tempo:80,timeSignature:[4,4],capo:0,tuningMidi:[64,59,55,50,45,40],

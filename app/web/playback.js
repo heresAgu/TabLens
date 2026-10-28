@@ -1,5 +1,15 @@
-import {fraction, validate, dynamicLevel, dynamicGain} from './core.js';
+import {fraction, validate, dynamicLevel, dynamicGain, dynamicVolume} from './core.js';
 import {autoStrumGain, getAutoStrumContrast} from './preferences.js';
+import {melodyArticulations} from './articulation.js';
+import {scheduleVibrato} from './vibrato.js';
+import {bendPoints,bendStates} from './bend.js';
+
+export function scoreArticulations(score, bpm) {
+  return melodyArticulations(score.measures.flatMap(measure=>measure.events).map(event=>({
+    id:event.id,sounding:event.notes.some(n=>!n.tieFromNoteId),strum:!!event.strum,
+    duration:event.duration==null?null:fraction(event.duration)*4*60/bpm
+  })),bpm);
+}
 
 export function pitches(score, event) {
   const tuning = score.tuningMidi ?? [64, 59, 55, 50, 45, 40];
@@ -129,6 +139,8 @@ export function timeline(score, bpm, range = null) {
   if (range && (!Number.isInteger(range.from) || !Number.isInteger(range.to) || range.from < 0 || range.to >= score.measures.length || range.from > range.to)) throw new Error('练习范围的起始小节不能晚于结束小节');
   const measures = range ? score.measures.slice(range.from, range.to + 1) : score.measures;
   const allEvents = score.measures.flatMap(measure => measure.events);
+  const articulations = scoreArticulations(score,bpm);
+  const states=bendStates(score);
   const automaticAccents = strumAccents(score);
   const strumContrast = getAutoStrumContrast();
   const automaticSpreads = new Map();
@@ -146,6 +158,8 @@ export function timeline(score, bpm, range = null) {
       events.push({id: event.id, measure: measure.number, index: index + 1, start: total, duration, midi,
         strings: event.notes.map(note => note.string), noteIds: event.notes.map(note => note.id),
         techniques: event.notes.map(note => note.technique ?? null),
+        ties:event.notes.map(note=>note.tieFromNoteId??null),
+        bendStarts:event.notes.map(note=>states.get(note.id)?.incoming??0),
         graces: event.notes.map(note => note.graceBefore ? {
           ...note.graceBefore,
           midi: (score.tuningMidi ?? [64, 59, 55, 50, 45, 40])[note.graceBefore.string - 1] +
@@ -153,7 +167,8 @@ export function timeline(score, bpm, range = null) {
           lead: Math.min(duration * 0.45, 0.18, Math.max(0.03, note.graceBefore.leadBeats * 60 / bpm))
         } : null),
         bends: event.notes.map(note => note.bend ?? null),
-        sustain: event.sustain,
+        vibratos:event.notes.map(note=>note.vibrato??null),
+        sustain: event.sustain, articulation:articulations.get(event.id),
         strum: event.strum?.speedMode === 'auto'
           ? {...event.strum, spreadBeats: automaticSpreads.get(event.id)} : event.strum ?? null,
         strumGain: strumVolumeGain(score, event, automaticAccents, strumContrast),
@@ -163,33 +178,59 @@ export function timeline(score, bpm, range = null) {
   }
   if(!started)throw new Error('选中位置不在练习范围内');
   if (!events.length) throw new Error('乐谱中还没有演奏位置');
-  return {events, total, bpm};
+  return {events, total, bpm, endsScore: !range || range.to === score.measures.length - 1};
+}
+
+// A manually set position wins over the ending preference and global rule.
+// Ending rules apply only at the actual score end, never at a loop boundary.
+export function sustainMode(event, options, ending = false) {
+  return event.sustain ?? (ending && !options.loop && ['natural', 'timed'].includes(options.endingSustain)
+    ? options.endingSustain : options.sustain);
 }
 
 // Musical time and acoustic lifetime are separate. A new note only replaces
 // the previous note on the same string; rests leave the other strings ringing.
 export function voicePlan(data, options = {}, naturalDuration = () => 3) {
   const notes = [];
-  for (const event of data.events) {
+  const articulations=melodyArticulations(data.events.map((event,index)=>({
+    id:index,duration:event.duration,sounding:event.midi.length>0,strum:!!event.strum
+  })),data.bpm??80);
+  const finalEvent = data.endsScore && !options.loop ? data.events.findLast(event => event.midi.length) : null;
+  for (const [eventIndex,event] of data.events.entries()) {
     const stroke = strumArticulation(event, data.bpm);
     for (const [index, midi] of event.midi.entries()) {
       const string = event.strings?.[index], style = stroke.get(string);
       const noteStart = event.start + (style?.offset ?? 0);
-      const natural = event.sustain === 'natural' || (event.sustain !== 'timed' && options.sustain === 'natural');
+      const mode = sustainMode(event, options, event === finalEvent);
+      const hint=event.articulation??articulations.get(eventIndex);
+      const held=mode==='adaptive'&&hint?.kind==='held';
+      const natural = mode==='natural'||mode==='adaptive'&&hint?.kind!=='flow';
+      let end=natural?noteStart+naturalDuration(midi,string,dynamicVolume(event.dynamics?.[index])):event.start+event.duration;
+      if(held&&(hint.nextOnsetGap!=null||options.loop||!data.endsScore)) {
+        // Let a landing note decay through a pause, but clear it as the next
+        // melody starts, even on another string. A barline alone does nothing.
+        const next=hint.nextOnsetGap==null ? data.total : event.start+hint.nextOnsetGap;
+        const limit=options.loop||!data.endsScore?Math.min(next,data.total):next;
+        end=Math.min(end,limit+.025);
+      }
       const volume = 0.16 * dynamicGain(event.dynamics?.[index]) / Math.sqrt(event.midi.length) *
         (style?.gain ?? 1) * (event.strum ? event.strumGain ?? 1 : 1);
       const grace = event.graces?.[index];
+      const velocity = dynamicVolume(event.dynamics?.[index]);
       const technique = grace && grace.articulation !== 'pick' ?
         {type: grace.articulation, fromNoteId: grace.id,
           ratio: grace.articulation === 'slide' ? 0.75 : 0.2,
           graceSlide: grace.articulation === 'slide'} : event.techniques?.[index];
-      notes.push({start: noteStart, end: natural ? noteStart + naturalDuration(midi, string) : event.start + event.duration,
+      notes.push({start: noteStart, end,
         duration: event.duration, midi, string, natural, noteId: event.noteIds?.[index],
-        technique, bend: event.bends?.[index], volume, attack: style?.attack,
+        ...(held?{release:hint.release}:{}),
+        ...(event.vibratos?.[index]?{vibrato:event.vibratos[index]}:{}),
+        technique, tieFromNoteId:event.ties?.[index],initialBend:event.bendStarts?.[index]??0,
+        bend: event.bends?.[index], volume, velocity, attack: style?.attack,
         strumDirection: style ? event.strum.direction : null});
       if (grace) notes.push({start: noteStart - grace.lead, end: noteStart,
         duration: grace.lead, midi: grace.midi, string: grace.string, natural: false,
-        noteId: grace.id, technique: null, bend: null, volume: volume * (grace.articulation === 'slide' ? 0.22 : 0.7), isGrace: true,
+        noteId: grace.id, technique: null, bend: null, volume: volume * (grace.articulation === 'slide' ? 0.22 : 0.7), velocity, isGrace: true,
         eventId: event.id});
     }
   }
@@ -201,19 +242,22 @@ export function voicePlan(data, options = {}, naturalDuration = () => 3) {
     if (note.natural && note.string != null && nextString.has(note.string))
       note.end = Math.min(note.end, nextString.get(note.string));
     if (options.loop) note.end = Math.min(note.end, data.total);
+    if(note.release)note.release=Math.min(note.release,Math.max(.005,(note.end-note.start)*.4));
     if (note.string != null) nextString.set(note.string, note.start);
   }
   const chains = new Map(), plan = [];
   for (const note of notes) {
-    const source = note.technique && chains.get(note.technique.fromNoteId);
+    const source = note.tieFromNoteId ? chains.get(note.tieFromNoteId) : note.technique && chains.get(note.technique.fromNoteId);
     let chain;
     if (source && source.string === note.string && note.start > source.lastOnset) {
       chain = source;
-      chain.transitions.push({type: note.technique.type, at: note.start - chain.start,
+      if(!note.tieFromNoteId)chain.transitions.push({type: note.technique.type, at: note.start - chain.start,
         gap: note.start - chain.lastOnset, midi: note.midi,
         ratio: note.technique.ratio ?? 0.2, volume: note.volume,
         graceSlide: !!note.technique.graceSlide});
       chain.end = note.end;
+      if(note.release)chain.release=note.release;
+      else delete chain.release;
       chain.lastOnset = note.start;
     } else {
       chain = note;
@@ -222,7 +266,15 @@ export function voicePlan(data, options = {}, naturalDuration = () => 3) {
       plan.push(chain);
     }
     if (note.noteId) chains.set(note.noteId, chain);
-    if (note.bend) {
+    if(note.bend?.points||note.tieFromNoteId&&!source&&note.initialBend){
+      const onset=note.start-chain.start,p=bendPoints(note.bend,note.initialBend);
+      const prior=chain.transitions.at(-1)?.midi??chain.midi;
+      if(Math.abs(note.midi+p[0].semitones-prior)>1e-8)
+        chain.transitions.push({type:'bend',begin:onset,at:onset,midi:note.midi+p[0].semitones,volume:note.volume});
+      for(let i=1;i<p.length;i++)if(p[i].semitones!==p[i-1].semitones)
+        chain.transitions.push({type:'bend',begin:onset+p[i-1].at*note.duration,
+          at:onset+p[i].at*note.duration,midi:note.midi+p[i].semitones,volume:note.volume});
+    }else if (note.bend) {
       const onset = note.start - chain.start;
       chain.transitions.push({type: 'bend', begin: onset,
         at: onset + note.duration * note.bend.reachRatio,
@@ -231,12 +283,30 @@ export function voicePlan(data, options = {}, naturalDuration = () => 3) {
         begin: onset + note.duration * 0.65, at: onset + note.duration * 0.9,
         midi: note.midi, volume: note.volume});
     }
+    if(note.vibrato) {
+      const onset=note.start-chain.start;
+      if(note.bend?.points){
+        const p=bendPoints(note.bend);
+        for(let i=1;i<p.length;i++)if(p[i].semitones===p[i-1].semitones){
+          const begin=onset+Math.max(note.vibrato.delay,p[i-1].at*note.duration);
+          const end=Math.min(note.end-chain.start-.01,onset+p[i].at*note.duration);
+          if(end>begin+.07){chain.vibratos??=[];chain.vibratos.push({...note.vibrato,begin,end});}
+        }
+      }else{
+        const begin=onset+Math.max(note.vibrato.delay,note.bend?note.duration*note.bend.reachRatio:0);
+        const end=Math.min(note.end-chain.start-.01,note.bend?.release?onset+note.duration*.65:Infinity);
+        if(end>begin+.07){chain.vibratos??=[];chain.vibratos.push({...note.vibrato,begin,end});}
+      }
+    }else if(note.tieFromNoteId&&source&&!note.bend&&chain.vibratos?.length){
+      const last=chain.vibratos.at(-1),onset=note.start-chain.start;
+      if(Math.abs(last.end-onset)<.03)last.end=note.end-chain.start-.01;
+    }
   }
   return plan;
 }
 
 // A small harmonic pluck synth. All notes in a chord share one audio clock.
-export function pluck(context, midi, when, duration, volume = 0.13, string, {offset = 0, natural = false, transitions = [], attack = 0.006, destination=context.destination} = {}) {
+export function pluck(context, midi, when, duration, volume = 0.13, string, {offset = 0, natural = false, transitions = [], vibratos = [], attack = 0.006, destination=context.destination} = {}) {
   const gain = context.createGain(), volumeGain = context.createGain();
   gain.connect(volumeGain); volumeGain.connect(destination);
   const baseVolume = Math.max(volume, ...transitions.map(item => item.volume ?? volume), 0.001);
@@ -291,6 +361,7 @@ export function pluck(context, midi, when, duration, volume = 0.13, string, {off
   }
   const nodes = [1, 2, 3, 4].map((harmonic, index) => {
     const oscillator = context.createOscillator(), level = context.createGain();
+    scheduleVibrato(oscillator.detune,vibratos,{when,offset,duration});
     oscillator.frequency.value = 440 * 2 ** ((activeMidi - 69) / 12) * harmonic;
     let priorMidi = midi;
     for (const transition of transitions) {
@@ -347,13 +418,13 @@ export class Player {
     if(this.master){const now=this.context.currentTime;this.master.gain.cancelScheduledValues(now);this.master.gain.setTargetAtTime(this.muted?0:volume/100,now,0.01);}
   }
   async audio() {
-    this.context ??= new AudioContext();
+    this.context ??= new AudioContext({sampleRate:48000});
     if(!this.master){this.master=this.context.createGain();this.master.gain.value=this.muted?0:this.masterVolume/100;this.master.connect(this.context.destination);}
     await this.context.resume();
     if (this.context.state !== 'running') throw new Error('浏览器未能启用声音，请再次点击播放');
     return this.context;
   }
-  silence() { for (const voice of this.voices) voice.stop(); this.voices = []; cancelAnimationFrame(this.frame); clearInterval(this.scheduler); }
+  silence() { for (const voice of this.voices) voice.stop(); this.voices = []; this.instrument.silence?.(this.context); cancelAnimationFrame(this.frame); clearInterval(this.scheduler); }
   stop() {
     this.generation++; this.silence(); this.state = 'stopped'; this.offset = 0; this.data = null;
     this.update({state: this.state, time: 0, total: 0, event: null, progress: 0});
@@ -363,22 +434,36 @@ export class Player {
     this.offset = this.context.currentTime - this.origin;
     this.generation++; this.silence(); this.state = 'paused'; this.tick();
   }
+  refreshInstrumentPlan() {
+    if(!this.data||!['playing','paused'].includes(this.state))return;
+    // Source changes preserve event order/onsets. Recompute future duration
+    // allowances, keeping already-scheduled voices and the playback clock.
+    this.plan=this.plannedVoices(this.data,this.options);
+    this.noteFinish=Math.max(this.data.total,...this.plan.map(voice=>voice.end),
+      ...this.voices.map(voice=>voice.end-this.origin));
+    this.finish=this.noteFinish+(this.instrument.tailDuration?.()??0);
+  }
+  plannedVoices(data, options) {
+    const plan = voicePlan(data, options, this.instrument.naturalDuration);
+    return this.instrument.shapePlan?.(plan, data, options) ?? plan;
+  }
   async play(data, options = {}) {
     const resuming = this.state === 'paused';
     this.silence();
     const generation = ++this.generation;
     const context = await this.audio();
     const graceSamples = data.events.flatMap(event => (event.graces ?? [])
-      .filter(Boolean).map(grace => ({midi: [grace.midi], strings: [grace.string]})));
-    await this.instrument.prepare?.(context, [...data.events, ...graceSamples]);
+      .flatMap((grace,index) => grace ? [{midi:[grace.midi], strings:[grace.string], dynamics:[event.dynamics?.[index]]}] : []));
+    await this.instrument.prepare?.(context, [...data.events, ...graceSamples],this.master??context.destination);
     if (generation !== this.generation) return;
     if (!resuming) {
       this.data = data; this.options = options;
     }
-    this.plan = voicePlan(this.data, this.options, this.instrument.naturalDuration);
+    this.plan = this.plannedVoices(this.data, this.options);
     if (!resuming) this.offset = options.countIn ? -4 * 60 / data.bpm :
       Math.min(0, ...this.plan.map(voice => voice.start));
-    this.finish = Math.max(this.data.total, ...this.plan.map(voice => voice.end));
+    this.noteFinish = Math.max(this.data.total, ...this.plan.map(voice => voice.end));
+    this.finish = this.noteFinish + (this.instrument.tailDuration?.()??0);
     this.origin = context.currentTime + 0.035 - this.offset;
     this.state = 'playing';
     const local = Math.max(0, this.offset);
@@ -406,8 +491,9 @@ export class Player {
       if (remaining > 0 && (voice.volume > 0 || voice.transitions?.some(item => item.volume > 0))) {
         const when = Math.max(context.currentTime, this.origin + Math.max(start, this.offset));
         this.voices.push({stop: this.instrument(context, voice.midi, when, remaining, voice.volume, voice.string,
-          {offset: Math.max(0, attack - start), natural: voice.natural, transitions: voice.transitions,
+          {offset: Math.max(0, attack - start), natural: voice.natural, transitions: voice.transitions,vibratos:voice.vibratos,
             attack: voice.attack, strumDirection: voice.strumDirection,
+            velocity:voice.velocity, take:voice.take, release:voice.release, bodyBoost:voice.bodyBoost,
             destination:this.master??context.destination}), end: when + remaining + 0.02});
       }
       this.nextVoice++;
@@ -424,6 +510,7 @@ export class Player {
     }
   }
   tick() {
+    if(this.state==='playing')this.finish=this.noteFinish+(this.instrument.tailDuration?.()??0);
     const elapsed = this.state === 'playing' ? this.context.currentTime - this.origin : this.offset;
     const time = elapsed < 0 ? 0 : this.options?.loop ? elapsed % this.data.total : elapsed;
     if (this.state === 'playing' && !this.options.loop && elapsed >= this.finish) {
@@ -462,8 +549,12 @@ export class Player {
     this.stop();
     const generation = this.generation;
     const context = await this.audio();
-    const ornamented = selection?.event.notes.some(note => note.graceBefore || note.bend) || !!selection?.event.strum;
-    if (ornamented) {
+    if (selection) {
+      const {score, event} = selection;
+      const finalEvent = score.measures.flatMap(measure => measure.events).findLast(position => position.notes.length);
+      sustain = sustainMode(event, {sustain, endingSustain: score.endingSustain ?? 'natural'}, event === finalEvent);
+    }
+    if (selection) {
       const {score, event, bpm} = selection;
       const measure = score.measures.find(item => item.events.some(position => position.id === event.id));
       const originalIndex = measure?.events.findIndex(position => position.id === event.id);
@@ -473,43 +564,49 @@ export class Player {
         midi: score.tuningMidi[note.graceBefore.string - 1] + note.graceBefore.fret + score.capo,
         lead: Math.min(duration * 0.45, 0.18, Math.max(0.03, note.graceBefore.leadBeats * 60 / bpm))
       } : null);
+      const articulation=scoreArticulations(score,bpm).get(event.id);
       const data = {events: [{
         id: event.id, index: originalIndex === undefined ? undefined : originalIndex + 1,
         start: 0, duration, midi, strings,
         noteIds: event.notes.map(note => note.id),
-        graces, bends: event.notes.map(note => note.bend ?? null),
+        graces, bends: event.notes.map(note => note.bend ?? null),vibratos:event.notes.map(note=>note.vibrato??null),
         techniques: event.notes.map(note => note.technique ?? null),
-        dynamics, sustain: event.sustain,
+        ties:event.notes.map(note=>note.tieFromNoteId??null),
+        bendStarts:event.notes.map(note=>bendStates(score).get(note.id)?.incoming??0),
+        dynamics, sustain: event.sustain,articulation,
         strum: event.strum?.speedMode === 'auto'
           ? {...event.strum, spreadBeats: suggestedStrumSpread(score, event.id)} : event.strum ?? null,
         strumGain: strumVolumeGain(score, event)
-      }], total: duration, bpm};
+      }], total: Math.max(duration,articulation?.nextOnsetGap??duration), bpm};
       await this.instrument.prepare?.(context, [
-        data.events[0], ...graces.filter(Boolean).map(grace => ({midi: [grace.midi], strings: [grace.string]}))
-      ]);
+        data.events[0], ...graces.flatMap((grace,index) => grace ?
+          [{midi:[grace.midi], strings:[grace.string], dynamics:[dynamics[index]]}] : [])
+      ],this.master??context.destination);
       if (generation !== this.generation) return;
-      const plan = voicePlan(data, {sustain}, this.instrument.naturalDuration);
+      const plan = this.plannedVoices(data, {sustain});
       const lead = Math.min(0, ...plan.map(voice => voice.start));
       const origin = context.currentTime + 0.025 - lead;
       for (const voice of plan) {
         const when = origin + voice.start, length = voice.end - voice.start;
         if (length <= 0 || (voice.volume === 0 && !voice.transitions?.some(item => item.volume > 0))) continue;
         this.voices.push({stop: this.instrument(context, voice.midi, when, length, voice.volume, voice.string,
-          {natural: voice.natural, transitions: voice.transitions, attack: voice.attack,
+          {natural: voice.natural, transitions: voice.transitions,vibratos:voice.vibratos, attack: voice.attack,
             strumDirection: voice.strumDirection,
+            velocity:voice.velocity, take:voice.take, release:voice.release, bodyBoost:voice.bodyBoost,
             destination: this.master ?? context.destination}),
           end: when + length + 0.02});
       }
       return;
     }
-    await this.instrument.prepare?.(context, [{midi, strings}]);
+    await this.instrument.prepare?.(context, [{midi, strings, dynamics}],this.master??context.destination);
     if (generation !== this.generation) return;
     const when = context.currentTime + 0.025;
     for (const [index, note] of midi.entries()) {
-      const duration = sustain === 'natural' ? (this.instrument.naturalDuration?.(note, strings[index]) ?? 3) : 0.8;
+      const velocity = dynamicVolume(dynamics[index]);
+      const duration = sustain === 'natural' ? (this.instrument.naturalDuration?.(note, strings[index], velocity) ?? 3) : 0.8;
       const volume = 0.16 * dynamicGain(dynamics[index]) / Math.sqrt(midi.length);
       if(volume===0)continue;
-      this.voices.push({stop: this.instrument(context, note, when, duration, volume, strings[index], {natural: sustain === 'natural',destination:this.master??context.destination}), end: when + duration + 0.02});
+      this.voices.push({stop: this.instrument(context, note, when, duration, volume, strings[index], {natural: sustain === 'natural',velocity,destination:this.master??context.destination}), end: when + duration + 0.02});
     }
   }
 }

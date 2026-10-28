@@ -3,6 +3,7 @@ import {suggestedStrumDynamic, strumAccents} from './playback.js';
 import {autoStrumBars, getAutoStrumContrast} from './preferences.js';
 import {drawRhythms} from './notation.js';
 import {previousOnString} from './techniques.js';
+import {bendLabel} from './bend.js';
 const SVG = 'http://www.w3.org/2000/svg';
 const el = (tag, attrs = {}, text) => {
   const node = document.createElementNS(SVG, tag);
@@ -10,7 +11,7 @@ const el = (tag, attrs = {}, text) => {
   if (text !== undefined) node.textContent = text;
   return node;
 };
-export const durationLabel = value => ({'1': '全音符', '1/2': '二分', '1/4': '四分', '1/8': '八分', '1/16': '十六分', '1/32': '三十二分', '3/8': '附点四分', '3/16': '附点八分'}[value] ?? (value ? value : '待设节奏'));
+export const durationLabel = value => ({'1': '全音符', '1/2': '二分', '1/4': '四分', '1/8': '八分', '1/16': '十六分', '1/32': '三十二分', '1/64':'六十四分', '1/6':'四分三连', '1/12':'八分三连', '1/24':'十六分三连', '1/48':'三十二分三连', '1/96':'六十四分三连', '3/4':'附点二分', '3/32':'附点十六分', '3/8': '附点四分', '3/16': '附点八分'}[value] ?? (value ? value : '待设节奏'));
 
 // A chord name marks a change. Keep every event's label in the score data, but
 // print it only once until the name changes within this measure.
@@ -30,6 +31,11 @@ export function eventXPositions(events, labels = displayedChords(events), spacin
   for (const [index, label] of labels.entries()) {
     const halfLabel = label ? Math.max(14, [...label].length * 3.6) : 0;
     let x = index ? positions[index - 1] + spacing : 86;
+    if(index&&((events[index-1].notes??[]).some(n=>n.bend)||(events[index].notes??[]).some(n=>n.graceBefore))){
+      const previous=events[index-1],right=Math.max(21,...(previous.notes??[]).filter(n=>n.bend).map(n=>13+[...bendLabel(n.bend)].length*6));
+      const left=(events[index].notes??[]).some(n=>n.graceBefore)?37:21;
+      x=Math.max(x,positions[index-1]+right+left+8);
+    }
     if (label) {
       x = Math.max(x, halfLabel + 14, lastLabelRight + halfLabel + 12);
       lastLabelRight = x + halfLabel;
@@ -40,11 +46,12 @@ export function eventXPositions(events, labels = displayedChords(events), spacin
 }
 
 export function renderTab(container, score, selected, range = new Set(), {editable=false} = {}) {
-  const compact=editable&&document.body.dataset.layout==='review'&&document.body.dataset.scoreDensity==='compact';
+  const compact=editable&&(document.body.dataset.layout==='tone'||document.body.dataset.layout==='review'&&document.body.dataset.scoreDensity==='compact');
   const automaticAccents = strumAccents(score);
   const strumContrast = getAutoStrumContrast();
   const sameScore=container.dataset.renderedScore===score.id;
   const scrollTop=sameScore?container.scrollTop:0;
+  const scrollLeft=sameScore?container.scrollLeft:0;
   const scrollPositions=new Map(sameScore?[...container.querySelectorAll('.measure-card')].map(card=>[card.dataset.measure,card.querySelector('.tab-scroll')?.scrollLeft??0]):[]);
   container.dataset.renderedScore=score.id;
   container.replaceChildren();
@@ -178,9 +185,14 @@ export function renderTab(container, score, selected, range = new Set(), {editab
           tabindex: 0, role: 'button', 'aria-label': `${index + 1}位置，第${string}弦${note ? `，${note.fret ?? '未知'}品，${{soft: '轻', normal: '中', strong: '重'}[dynamicLevel(event, note, defaultDynamics)]}力度` : '，添加音符'}`});
         cell.append(el('rect', {x: x - 21, y: y - 11, width: 42, height: 22, rx: 5, class: 'cell-target'}));
         if (note) {
-          const textWidth = note.fret !== null && note.fret >= 10 ? 27 : 19;
+          const textWidth = note.tieFromNoteId ? 43 : note.fret !== null && note.fret >= 10 ? 27 : 19;
           cell.append(el('rect', {x: x - textWidth / 2, y: y - 10, width: textWidth, height: 20, rx: 4, class: 'fret-background'}));
-          cell.append(el('text', {x, y: y + 6, 'text-anchor': 'middle', class: 'fret-number'}, note.fret ?? '?'));
+          cell.append(el('text', {x, y: y + 6, 'text-anchor': 'middle', class: 'fret-number'}, note.tieFromNoteId ? '('+note.fret+')' : note.fret ?? '?'));
+          if(note.tieFromNoteId){
+            const from=index?eventXs[index-1]+16:x-29;
+            svg.append(el('path',{d:'M '+from+' '+(y+8)+' Q '+((from+x-16)/2)+' '+(y+20)+' '+(x-16)+' '+(y+8),class:'tie-marker',fill:'none','pointer-events':'none'}));
+            cell.append(el('title',{},'延音续接：保持前音，不重新拨弦'));
+          }
           if (note.graceBefore) {
             const graceY = top + (note.graceBefore.string - 1) * gap;
             cell.append(el('rect', {x: x - 36, y: graceY - 9, width: 17, height: 18,
@@ -191,10 +203,13 @@ export function renderTab(container, score, selected, range = new Set(), {editab
               note.graceBefore.fret + '品，进入主音'));
           }
           if (note.bend) {
-            const amount = note.bend.semitones === 2 ? 'full' :
-              note.bend.semitones === 1 ? '½' : '¼';
-            cell.append(el('text', {x: x + 13, y: y - 12,
-              class: 'bend-marker'}, '↗' + amount + (note.bend.release ? '↘' : '')));
+            svg.append(el('text', {x: x + 13, y: y - 12,
+              class: 'bend-marker','pointer-events':'none'}, bendLabel(note.bend)));
+          }
+          if(note.vibrato) {
+            const wave=el('path',{d:`M ${x+15} ${y+1} q 1.5 -3 3 0 t 3 0 t 3 0 t 3 0`,
+              class:'vibrato-marker',fill:'none','data-vibrato':note.id,'pointer-events':'none'});
+            cell.append(wave,el('title',{},`揉弦：${note.vibrato.depth}音分，${note.vibrato.rate}次/秒，等待${note.vibrato.delay}秒`));
           }
           if (note.technique) {
             const previous = previousOnString(score, event.id, string);
@@ -236,6 +251,7 @@ export function renderTab(container, score, selected, range = new Set(), {editab
   // Rebuilding children temporarily collapses the scrollable content to zero.
   // Restore vertical position only after all measures are back in the DOM.
   container.scrollTop=scrollTop;
+  container.scrollLeft=scrollLeft;
 }
 
 export function updatePlayhead(container, eventId, progress = 0, follow = false, graceNoteId = null, soundingStrings = null) {
@@ -254,10 +270,12 @@ export function updatePlayhead(container, eventId, progress = 0, follow = false,
   const x = Number(first.dataset.x) - 20 + Math.min(1, Math.max(0, progress)) * Number(first.dataset.span);
   line.setAttribute('x1', x); line.setAttribute('x2', x); line.setAttribute('visibility', 'visible');
   if (follow) {
-    const wrap = svg.closest('.tab-scroll'), center = Number(first.dataset.x);
+    const wrap = svg.closest('.tab-scroll'), center = Number(first.dataset.x)*(document.body.dataset.layout==='tone'?svg.getBoundingClientRect().width/svg.viewBox.baseVal.width:1);
     if (center < wrap.scrollLeft + 55 || center > wrap.scrollLeft + wrap.clientWidth - 55) wrap.scrollLeft = Math.max(0, center - wrap.clientWidth / 2);
     const card = svg.closest('.measure-card'), rect = card.getBoundingClientRect();
     const viewport=container.getBoundingClientRect();
+    if(document.body.dataset.layout==='tone'&&(rect.left<viewport.left||rect.right>viewport.right))
+      container.scrollLeft+=rect.left-viewport.left;
     if (rect.top < viewport.top || rect.bottom > viewport.bottom) {
       container.scrollTop += rect.top-viewport.top-(container.clientHeight-rect.height)/2;
     }

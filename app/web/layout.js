@@ -5,7 +5,7 @@ const defaults = {
   dockSide:'left', dockSlots:{full:'score',top:'source',bottom:'editor'},
   dockRightWidth:null, dockTopHeight:null
 };
-const modes = ['review','practice','compose'];
+const modes = ['review','practice','compose','tone'];
 const panelNames={score:'可编辑六线谱',source:'原图对照',editor:'工作区'};
 const panelKeys=Object.keys(panelNames);
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -23,6 +23,7 @@ export function setupLayout() {
   let saved={};
   try { saved=JSON.parse(localStorage.getItem(KEY))??{}; } catch {}
   const state={...defaults,...saved};
+  if (!['review','practice','compose'].includes(state.previousMode)) state.previousMode='review';
   if (!modes.includes(state.mode)) state.mode='review';
   if (!['source','tab'].includes(state.practiceView)) state.practiceView='source';
   if (!Number.isFinite(state.sideWidth)) state.sideWidth=defaults.sideWidth;
@@ -168,6 +169,7 @@ export function setupLayout() {
   });
   const setMode=value=>{
     if(!modes.includes(value))return;
+    if(state.mode!==value&&value==='tone')state.previousMode=state.mode;
     closeOverlay();state.mode=value;apply();persist();
     document.dispatchEvent(new CustomEvent('tablens:layout-change'));
   };
@@ -187,7 +189,7 @@ export function setupLayout() {
     const move=next=>{
       if(next.pointerId!==pointerId)return;
       const rect=modeControl.getBoundingClientRect();
-      const index=clamp(Math.floor((next.clientX-rect.left)/rect.width*3),0,2);
+      const index=clamp(Math.floor((next.clientX-rect.left)/rect.width*modes.length),0,modes.length-1);
       choice=modes[index];
       dragged||=choice!==origin.dataset.mode;
       modeControl.style.setProperty('--mode-index',index);
@@ -215,7 +217,7 @@ export function setupLayout() {
     if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
     event.preventDefault();
     const current=modes.indexOf(state.mode);
-    const index=event.key==='Home'?0:event.key==='End'?2:clamp(current+(event.key==='ArrowRight'?1:-1),0,2);
+    const index=event.key==='Home'?0:event.key==='End'?modes.length-1:clamp(current+(event.key==='ArrowRight'?1:-1),0,modes.length-1);
     setMode(modes[index]);modeButtons[index].focus();
   });
   practiceViewControl.addEventListener('click',event=>{
@@ -280,5 +282,5 @@ export function setupLayout() {
   new MutationObserver(()=>apply()).observe(sidebar,{attributes:true,attributeFilter:['class']});
   window.addEventListener('resize',apply);
   apply();requestAnimationFrame(apply);
-  return {setMode};
+  return {setMode,getMode:()=>state.mode,exitTone:()=>setMode(state.previousMode)};
 }

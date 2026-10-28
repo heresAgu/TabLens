@@ -185,7 +185,7 @@ test('Agent format rejects silent field loss and pinpoints structural mistakes',
   invalid(raw=>{raw.format='tablens.agent.v3';},/不支持的 Agent 文件格式/);
   invalid(raw=>{raw.measures[0].events[0].beat=1;},/第1小节第1个位置.*beat/);
   invalid(raw=>{raw.measures[0].events[0].notes[1].string=6;},/第1小节第1个位置.*第6弦重复/);
-  invalid(raw=>{raw.measures[0].events[1].duration='1/3';},/第1小节第2个位置.*duration/);
+  invalid(raw=>{raw.measures[0].events[1].duration='1/0';},/第1小节第2个位置.*duration/);
   invalid(raw=>{raw.measures[0].events[1].notes[0].fret='2';},/第1小节第2个位置.*fret/);
   invalid(raw=>{raw.measures[0].events[2].notes=[{string:2,fret:1}];},/第1小节第3个位置.*kind 与 notes/);
   invalid(raw=>{raw.measures[0].events[0].strum.direction='left';},/strum.direction/);

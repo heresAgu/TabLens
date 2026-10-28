@@ -54,7 +54,7 @@ export function setNoteTechnique(score, eventId, noteId, type, ratio = 0.2) {
   const note = event?.notes.find(item => item.id === noteId);
   if (!note) throw new Error('请先选中目标音符');
   if (!type) { delete note.technique; return; }
-  if (note.graceBefore) throw new Error('请先移除当前音符的倚音，再连接前一音');
+  if (note.graceBefore||note.tieFromNoteId) throw new Error('请先移除当前音符的倚音或延音线，再连接前一音');
   const previous = previousOnString(score, eventId, note.string);
   if (!previous) throw new Error('这根弦前面没有可连接的音');
   note.technique = {type, fromNoteId: previous.note.id};

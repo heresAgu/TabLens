@@ -1,4 +1,4 @@
-import {locate,setNote,removeNote,addPosition,removePosition,insertMeasure,removeMeasure} from './core.js';
+import {locate,setNote,removeNote,toggleRest,addPosition,removePosition,insertMeasure,removeMeasure} from './core.js';
 import {drawRhythms} from './notation.js';
 
 export function setupDirectEditing({getScore,getSelection,commit,choose,chooseMeasure,render,notify}){
@@ -37,7 +37,7 @@ export function setupDirectEditing({getScore,getSelection,commit,choose,chooseMe
   }
   function rhythmMenu(eventId,target){
     dismiss();const documentId=getScore().id,panel=document.createElement('div');panel.className='rhythm-menu';panel.setAttribute('role','group');panel.setAttribute('aria-label','选择音符时值');
-    const values=[['1/4','四分'],['1/8','八分'],['1/16','十六分'],['1/32','三十二分'],['1/2','二分'],['1','全音符'],['3/8','附点四分'],['3/16','附点八分'],[null,'待设置']];
+    const values=[['1/4','四分'],['1/8','八分'],['1/16','十六分'],['1/32','三十二分'],['1/64','六十四分'],['1/12','八分三连'],['1/24','十六分三连'],['3/4','附点二分'],['1/2','二分'],['1','全音符'],['3/8','附点四分'],['3/16','附点八分'],[null,'待设置']];
     const ns='http://www.w3.org/2000/svg',el=(tag,attrs={},text)=>{const node=document.createElementNS(ns,tag);for(const [key,value]of Object.entries(attrs))node.setAttribute(key,value);if(text!==undefined)node.textContent=text;return node;};
     for(const [value,label] of values){
       const button=document.createElement('button');button.dataset.duration=value??'';button.title=label;
@@ -48,7 +48,7 @@ export function setupDirectEditing({getScore,getSelection,commit,choose,chooseMe
     const found=locate(getScore(),eventId);
     if(found&&!found.event.notes.length){
       const button=document.createElement('button');button.dataset.rhythmRest='true';button.textContent=found.event.kind==='rest'?'移除休止':'设为休止';
-      button.addEventListener('click',()=>{dismiss();if(getScore().id!==documentId)return;const current=locate(getScore(),eventId);if(!current||current.event.notes.length)return;commit(()=>{current.event.kind=current.event.kind==='rest'?'unknown':'rest';});});panel.append(button);
+      button.addEventListener('click',()=>{dismiss();if(getScore().id!==documentId)return;const current=locate(getScore(),eventId);if(!current||current.event.notes.length)return;commit(()=>toggleRest(getScore(),eventId));});panel.append(button);
     }
     menu=panel;showNear(panel,target);panel.querySelector('button').focus();
   }

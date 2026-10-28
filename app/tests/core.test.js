@@ -23,6 +23,21 @@ test('blank composition and last-bar deletion keep an editable measure',()=>{
   assert.equal(score.measures[0].events[0].notes[0].fret,0);
   removeMeasure(score,bar.id);assert.equal(score.measures.length,1);assert.equal(score.measures[0].events.length,0);
 });
+
+test('ending settings round trip and invalid settings are rejected without breaking legacy scores',()=>{
+  const legacy=importScore(raw());
+  assert.equal(legacy.endingSustain,undefined);
+  for(const mode of ['natural','timed','inherit']){
+    const score=newScore('Ending test',{sustain:'timed',endingSustain:mode});
+    const reopened=importScore(JSON.parse(JSON.stringify(portable(score))));
+    assert.equal(reopened.endingSustain,mode);
+    assert.equal(reopened.sustain,'timed');
+  }
+  for(const value of [null,true,0,'auto']){
+    assert.throws(()=>importScore({...legacy,endingSustain:value}),/结尾/);
+    assert.throws(()=>newScore('Invalid',{endingSustain:value}),/设置/);
+  }
+});
 test('measure copies preserve chords, durations and sources with independent IDs',()=>{
   const score=importScore(raw()), original=clone(score.measures[0]);
   original.events[0].notes[0].source={pageId:'p',box:[1,2,3,4]};score.measures[0]=original;

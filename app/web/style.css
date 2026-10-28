@@ -178,6 +178,10 @@ body[data-layout="practice"] .review-panel{display:none}
 .grace-number{fill:#346e83;font-size:11px;font-weight:700;cursor:pointer}
 .grace-background{fill:white;stroke:#b8d7df;stroke-width:.8;rx:3}
 .bend-marker{fill:#a26819;stroke:white;stroke-width:3px;paint-order:stroke;font-size:11px;font-weight:800;pointer-events:none}
+.vibrato-marker{stroke:var(--ui-accent,#16856d);stroke-width:1.6;stroke-linecap:round}
+.vibrato-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vibrato-fields label{display:grid;gap:4px;min-width:0;font-size:12px}
+.vibrato-fields input{width:100%;min-width:0;box-sizing:border-box;padding:6px 7px;font:inherit;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-surface);color:var(--ui-strong)}
 .playing-grace{fill:#e98931!important;font-size:14px}
 
 .library-row{display:flex;align-items:stretch;gap:8px;margin:8px 0}

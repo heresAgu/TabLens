@@ -12,6 +12,7 @@ import socket
 from recognition import RecognitionService
 from pdf_import import PDFImporter
 from library import ScoreLibrary, LibraryConflict
+from tone_library import ToneLibrary
 
 
 APP_DIR = Path(__file__).resolve().parent
@@ -21,6 +22,7 @@ PORT = 8765
 RECOGNITION = RecognitionService(APP_DIR / '.runtime' / 'recognition')
 PDF_IMPORTER = PDFImporter()
 LIBRARY = ScoreLibrary(ROOT / '乐谱库')
+TONES = ToneLibrary(ROOT / '音色库')
 SAMPLES = {
     "duvet": {
         "title": "Duvet", "subtitle": "第 1–2 小节 · 单音与两位品位", "image": "duvet.png",
@@ -75,6 +77,9 @@ class Handler(BaseHTTPRequestHandler):
             value = json.loads(self.rfile.read(size))
             if not isinstance(value, dict): raise ValueError('请求格式无效')
             path = urlsplit(self.path).path
+            if path == '/api/tones/save': return self.json(TONES.save(value))
+            if path == '/api/tones/delete': return self.json(TONES.delete(value))
+            if path == '/api/tones/migrate': return self.json(TONES.migrate(value))
             if path == '/api/library/save': return self.json(LIBRARY.save(value))
             if path == '/api/library/delete': return self.json(LIBRARY.delete(value))
             if path == '/api/recognition/pdf/open': return self.json(PDF_IMPORTER.open(value))
@@ -92,7 +97,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({'error': str(error)[:500]}, 400)
         except (OSError, KeyError, TypeError):
             # Configuration/API failures never echo HTTP bodies or credentials.
-            message='乐谱库操作失败，请检查文件夹权限及磁盘空间' if urlsplit(self.path).path in ('/api/library/save','/api/library/delete') else '请求处理失败，请检查图片、框选或接口设置'
+            message='音色库操作失败，请检查文件夹权限及磁盘空间' if urlsplit(self.path).path.startswith('/api/tones') else '乐谱库操作失败，请检查文件夹权限及磁盘空间' if urlsplit(self.path).path in ('/api/library/save','/api/library/delete') else '请求处理失败，请检查图片、框选或接口设置'
             return self.json({'error':message},400)
 
     def send(self, data, content_type, status=200):
@@ -102,7 +107,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'")
+        self.send_header("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'")
         self.end_headers()
         self.wfile.write(data)
 
@@ -113,6 +118,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == '/api/agent-template':
             return self.send((ROOT / 'AGENT_IMPORT_TEMPLATE.md').read_bytes(), 'text/markdown; charset=utf-8')
+        if path == '/api/tones':
+            try: return self.json(TONES.list())
+            except (OSError,ValueError,TypeError): return self.json({'error':'本机音色库读取失败'},400)
         if path == '/api/library': return self.json(LIBRARY.list())
         if path.startswith('/api/library/'):
             try: return self.json(LIBRARY.read(path.split('/')[-1]))

@@ -1,9 +1,13 @@
 import {fraction} from './core.js';
 export function rhythmInfo(duration){
-  return ({'1':{head:'open',stem:false,flags:0},'1/2':{head:'open',stem:true,flags:0},
-    '1/4':{head:'filled',stem:true,flags:0},'1/8':{head:'filled',stem:true,flags:1},
-    '1/16':{head:'filled',stem:true,flags:2},'1/32':{head:'filled',stem:true,flags:3},
-    '3/8':{head:'filled',stem:true,flags:0,dotted:true},'3/16':{head:'filled',stem:true,flags:1,dotted:true}})[duration]??null;
+  const value=fraction(duration);if(value===null)return null;
+  for(let exponent=0;exponent<=6;exponent++){
+    const base=1/(2**exponent),info={head:exponent<=1?'open':'filled',stem:exponent>0,flags:Math.max(0,exponent-2)};
+    if(Math.abs(value-base)<1e-10)return info;
+    if(Math.abs(value-base*1.5)<1e-10)return {...info,dotted:true};
+    if(Math.abs(value-base*2/3)<1e-10)return {...info,tuplet:3};
+  }
+  return null;
 }
 export function beamGroups(events,meter){
   const [count,unit]=meter??[4,4],beat=count>=6&&count%3===0&&unit===8?3/8:1/unit;
@@ -43,11 +47,12 @@ export function drawRhythms(svg,measure,meter,xAt,el,editable){
       if(info.stem)node.append(el('line',{x1:x+4,x2:x+4,y1:202,y2:177,class:'rhythm-stroke'}));
       if(!joined.has(index))for(let level=0;level<info.flags;level++)node.append(el('path',{d:`M${x+4} ${178+level*6} q12 6 6 14`,class:'rhythm-stroke'}));
     }
+    if(info?.tuplet)node.append(el('text',{x:x+14,y:181,'text-anchor':'middle',class:'tuplet-number'},'3'));
     if(info?.dotted)node.append(el('circle',{cx:x+13,cy:201,r:1.8,class:'rhythm-filled'}));
     svg.append(node);
   }
   for(const group of groups){
-    for(let level=0;level<3;level++){
+    for(let level=0;level<4;level++){
       let run=[];
       const flush=()=>{
         if(!run.length)return;

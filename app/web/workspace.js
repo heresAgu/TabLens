@@ -1,10 +1,12 @@
+import {vibratoLabel} from './vibrato.js';
+import {bendLabel} from './bend.js';
 // Layout owns navigation only; existing score and playback controls keep their IDs.
 const $=selector=>document.querySelector(selector);
 const tabScroll=new Map();
 let activeTab=null, activeEffect=null, lastNoteId=null;
 const effectPanels=new Map();
 const tabHelp={
-  note:'音符：修改弦与品位；添加击勾滑、倚音、推弦及和弦指型',
+  note:'音符：修改弦与品位；添加延音线、击勾滑、倚音、推弦曲线、揉弦及和弦指型',
   rhythm:'节奏：修改时值、扫弦及演奏位置',
   expression:'表现：设置力度与延音',
   measure:'小节：设置拍号、增删小节及关联原图'
@@ -44,9 +46,10 @@ function openEffect(name,scroll=true){
 
 export function syncEditorEffects(note,event){
   const summaries={
-    connection:note?.technique?.type==='hammer'?'击弦 h':note?.technique?.type==='pull'?'勾弦 p':note?.technique?.type==='slide'?'滑弦 /':'未设置',
+    connection:note?.tieFromNoteId?'延音续接':note?.technique?.type==='hammer'?'击弦 h':note?.technique?.type==='pull'?'勾弦 p':note?.technique?.type==='slide'?'滑弦 /':'未设置',
     grace:note?.graceBefore?`${note.graceBefore.string}弦 ${note.graceBefore.fret}品`:'未设置',
-    bend:note?.bend?({0.5:'¼',1:'½',2:'全音'}[note.bend.semitones]??'已设置'):'未设置',
+    bend:bendLabel(note?.bend),
+    vibrato:vibratoLabel(note?.vibrato),
     chord:event?.chordName??(event?.notes.length>1?`${event.notes.length} 音同时弹`:'未设置')
   };
   for(const [name,panel] of effectPanels){
@@ -60,7 +63,7 @@ export function syncEditorEffects(note,event){
   if(note?.id!==lastNoteId){
     lastNoteId=note?.id??null;
     if(note&&!activeEffect){
-      const present=note.technique?'connection':note.graceBefore?'grace':note.bend?'bend':null;
+      const present=note.technique||note.tieFromNoteId?'connection':note.graceBefore?'grace':note.bend?'bend':note.vibrato?'vibrato':null;
       if(present)openEffect(present,false);
     }
   }
@@ -83,6 +86,7 @@ export function setupWorkspace() {
     ['connection','h/p','连接','连接前一颗同弦音：击弦、勾弦或滑弦'],
     ['grace','♪','倚音','在当前主音前添加短小音'],
     ['bend','↗','推弦','让当前音符的音高上升，可设置回落'],
+    ['vibrato','≈','揉弦','给选中的音添加逐渐展开的揉弦，可与推弦、滑弦叠加'],
     ['chord','C','和弦','查看同时弹的音、填入指型和修改和弦名']
   ]){
     const button=document.createElement('button');button.type='button';button.dataset.editorEffect=name;
@@ -104,6 +108,7 @@ export function setupWorkspace() {
   effect('connection','连接技巧',[$('#technique-controls')]);
   effect('grace','短前倚音',[$('#apply-grace').closest('.rhythm-field')]);
   effect('bend','推弦',[$('#bend-semitones').closest('.rhythm-field')]);
+  effect('vibrato','手指揉弦',[$('#vibrato-preset').closest('.rhythm-field')]);
   effect('chord','和弦与同时弹',[$('.event-notes'),$('.chord-editor')]);
   pages.expression.append($('#event-dynamics').closest('.rhythm-field'),$('#event-sustain').closest('.rhythm-field'));
   pages.rhythm.append($('#edit-duration').closest('.rhythm-field'),$('.strum-editor'));

@@ -3,3 +3,4 @@ requests
 Pillow
 opencv-python-headless
 pypdfium2>=4.30,<6
+imageio-ffmpeg>=0.6,<0.7

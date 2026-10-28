@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {addPosition, dynamicGain, importScore, locate, newScore, portable, removeNote, validate} from '../web/core.js';
+import {addPosition, dynamicGain, importScore, locate, newScore, portable, removeNote, toggleRest, validate} from '../web/core.js';
 import {applyChordPreset, copyChordToNext} from '../web/chords.js';
 import {strumArticulation, strumOffsets, timeline, voicePlan, suggestedStrumAccent} from '../web/playback.js';
 import {displayedChords, eventXPositions} from '../web/tab.js';
@@ -8,6 +8,29 @@ import {autoStrumGain} from '../web/preferences.js';
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9,
   `expected ${expected}, got ${actual}`);
+
+test('a pending chord becomes a rest without stale chord or strum metadata, retaining its duration and position', () => {
+  const score = newScore(), id = addPosition(score, score.measures[0].id, null);
+  const event = locate(score, id).event;
+  Object.assign(event, {duration:'1/8',chordName:'C',chordPending:true,
+    strum:{direction:'down',spreadBeats:.08},dynamics:'soft',sustain:'timed'});
+  assert.doesNotThrow(()=>validate(score));
+  toggleRest(score,id);
+  assert.equal(event.kind,'rest');assert.equal(event.id,id);assert.equal(event.duration,'1/8');
+  assert.deepEqual(event.notes,[]);
+  for(const key of ['chordName','chordPending','strum'])assert.equal(event[key],undefined);
+  assert.equal(event.dynamics,'soft');assert.equal(event.sustain,'timed');
+  assert.doesNotThrow(()=>validate(score));
+  assert.deepEqual(timeline(score,80).events[0].midi,[]);
+  toggleRest(score,id);
+  assert.equal(event.kind,'unknown');assert.equal(event.duration,'1/8');
+  assert.equal(event.chordName,undefined);assert.equal(score.measures[0].events.length,1);
+  assert.doesNotThrow(()=>validate(score));
+  applyChordPreset(score,id,'C');
+  const before = structuredClone(score);
+  assert.throws(()=>toggleRest(score,id),/先移除音符/);
+  assert.deepEqual(score,before);
+});
 
 test('preset fills one position with the playable voicing, and copy keeps its own rhythm', () => {
   const score = newScore(), measure = score.measures[0];

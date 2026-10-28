@@ -1,0 +1,101 @@
+/* The tone workspace shares the existing score and transport. */
+#layout-mode.mode-switch{width:260px;min-width:260px;grid-template-columns:repeat(4,minmax(54px,1fr))}
+#layout-mode.mode-switch::before{width:calc((100% - 6px)/4)}
+/* Match the mode switch's actual width; its fourth button must not cover the source-view switch. */
+.score-heading .view-controls{grid-template-columns:max-content 112px}
+#electric-amp-panel{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border:1px solid var(--ui-border);border-radius:var(--ui-panel-radius);background:var(--ui-surface);color:var(--ui-strong);font:12px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif}
+#electric-amp-panel[hidden],#tone-score-resizer[hidden],#electric-amp-panel [hidden]{display:none!important}
+#electric-amp-panel .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.amp-heading{display:flex;align-items:center;gap:10px;flex:none;padding:7px 10px;border-bottom:1px solid var(--ui-border);min-width:0}
+.tone-identity{display:flex;align-items:baseline;gap:8px;min-width:0;flex:1;flex-wrap:wrap}
+.tone-identity strong{font-size:13px;white-space:nowrap}
+#amp-current-song{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px;color:var(--ui-muted);font-size:11px}
+#amp-song-save-state{color:var(--ui-muted);font-size:10px}
+.tone-save-actions{display:flex;align-items:center;gap:5px;flex:none}
+#electric-amp-panel button{min-height:27px;padding:4px 8px;font-size:11px;white-space:nowrap}
+#electric-amp-panel button:disabled{opacity:.45;cursor:default}
+#electric-amp-panel button[aria-pressed="true"],#electric-amp-panel button[aria-selected="true"]{background:var(--ui-accent-soft)!important;color:var(--ui-accent)!important;border-color:var(--ui-accent-border)!important}
+.tone-ribbon{display:flex;align-items:center;gap:10px;min-height:33px;flex:none;padding:4px 10px;border-bottom:1px solid var(--ui-border)}
+#amp-current-preset{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#amp-availability{font-size:10px;color:var(--ui-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.amp-ab{display:flex;gap:3px;align-items:center;margin-left:auto;flex:none}
+#electric-amp-panel .amp-ab button{min-width:27px;padding:3px 6px}
+.tone-workbench{display:grid;grid-template-columns:208px minmax(0,1fr);flex:1;min-height:0;min-width:0}
+#electric-amp-panel[data-browser="false"] .tone-workbench{grid-template-columns:minmax(0,1fr)}
+#amp-browser{display:flex;flex-direction:column;min-height:0;min-width:0;border-right:1px solid var(--ui-border);padding:8px;gap:7px;background:var(--ui-inset,var(--ui-surface))}
+.tone-browser-tabs{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+#amp-preset-query{width:100%;min-width:0;padding:5px 7px;font-size:11px;min-height:29px}
+#amp-preset-list{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+#amp-preset-list details{border:0;margin-bottom:5px}
+#amp-preset-list summary{font-size:10px;color:var(--ui-muted);cursor:pointer;padding:4px}
+#electric-amp-panel .tone-preset{display:flex;align-items:center;justify-content:space-between;gap:5px;width:100%;text-align:left;border-color:transparent;min-height:30px;background:transparent;padding:5px 7px;margin-bottom:2px}
+.tone-preset span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tone-preset small{color:var(--ui-muted);font-size:9px;white-space:nowrap}
+.tone-empty{font-size:11px;color:var(--ui-muted);padding:7px;line-height:1.8}
+.tone-library-actions{display:flex;flex-wrap:wrap;gap:2px;border-top:1px solid var(--ui-border);padding-top:5px}
+#electric-amp-panel .tone-library-actions button{font-size:10px;padding:3px 6px;min-height:24px;border-color:transparent;background:transparent}
+#amp-library-status{font-size:10px;color:var(--ui-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:15px}
+#amp-controls{display:grid;grid-template-columns:minmax(190px,1fr) minmax(190px,1fr) minmax(265px,1.35fr);flex:1;min-width:0;min-height:0;border:0;padding:0;margin:0;overflow:auto}
+#amp-controls>section{min-height:0;min-width:0;padding:13px 16px;overflow:auto;scrollbar-width:thin}
+#amp-controls>section+section{border-left:1px solid var(--ui-border)}
+#amp-controls h3{font-size:12px;font-weight:600;margin:0 0 14px;color:var(--ui-strong)}
+.amp-cabinet-control{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;margin-bottom:14px}
+#electric-amp-panel select{font-size:11px;min-width:0;max-width:76%;height:29px;padding:4px 7px}
+.amp-channel-heading{display:flex;align-items:center;margin:14px 0 8px;font-size:11px}
+.amp-channel-heading label,.amp-space-toggle{display:flex;align-items:center;gap:6px}
+#electric-amp-panel input[type="checkbox"]{width:13px;height:13px;margin:0;accent-color:var(--ui-accent)}
+.amp-styles{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-bottom:16px}
+#electric-amp-panel .amp-styles button{min-width:0;padding:5px 3px}
+.amp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;margin-bottom:12px}
+.amp-control{display:block;min-width:0;margin:0;font-size:11px;color:var(--ui-strong)}
+.amp-control-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:6px;font-size:11px}
+.amp-control-heading output{color:var(--ui-accent);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:11px}
+#electric-amp-panel input[type="range"]{display:block;width:100%;height:18px;min-height:0;margin:0;padding:0;accent-color:var(--ui-accent);cursor:pointer}
+.amp-more{margin-top:18px;border-top:1px solid var(--ui-border);padding-top:8px}
+.amp-more summary{font-size:10px;color:var(--ui-muted);cursor:pointer}
+.amp-more[open] summary{margin-bottom:10px}
+.amp-capture-styles{grid-template-columns:1fr 1fr}.amp-pack-status{font-size:10px;color:var(--ui-muted)}
+#amp-legacy-space{margin-top:10px}#amp-legacy-space .amp-control{margin-top:8px}
+.tone-effect{border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:7px 8px;margin-bottom:7px}
+.amp-space-toggle{font-size:11px;cursor:pointer}
+.tone-effect-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:7px}
+.tone-effect[data-enabled="false"] .tone-effect-controls{display:none}
+.tone-effect[data-effect="reverb"] .tone-effect-controls{grid-template-columns:1fr}
+.tone-effect-controls .amp-control-heading{font-size:10px;flex-wrap:wrap;gap:1px}
+.tone-effect-controls .amp-control-heading output{font-size:10px}
+.amp-footer{display:flex;align-items:center;gap:10px;min-height:30px;flex:none;border-top:1px solid var(--ui-border);padding:4px 10px}
+#amp-summary{color:var(--ui-muted);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:35%}
+#amp-message{flex:1;min-width:0;color:var(--ui-muted);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#amp-meter-label{font-size:10px;white-space:nowrap;color:var(--ui-muted)}
+.amp-meter{display:block;width:70px;height:5px;flex:none;background:var(--ui-border)}
+#amp-meter-fill{display:block;height:100%;width:0;background:var(--ui-accent)}#amp-meter-fill.hot{background:#d8904a}
+#amp-open,#amp-open-practice{white-space:nowrap}
+#tone-name-dialog{width:min(410px,90vw)}#tone-name-form>label{font-size:12px}
+#tone-name{width:100%;margin:7px 0 2px}.tone-dialog-actions{display:flex;gap:7px;margin-top:12px}
+#tone-score-resizer{grid-column:1;grid-row:2;touch-action:none;cursor:row-resize;position:relative;outline:none}
+#tone-score-resizer::after{content:'';position:absolute;top:2px;height:2px;width:44px;left:calc(50% - 22px);background:var(--ui-border)}
+#tone-score-resizer:hover::after,#tone-score-resizer:focus-visible::after{background:var(--ui-accent)}
+body[data-layout="tone"] .workspace{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(240px,1fr) 6px var(--tone-score-height,180px);gap:0;min-height:0}
+body[data-layout="tone"] #electric-amp-panel{grid-column:1;grid-row:1}
+body[data-layout="tone"] .score-panel{grid-column:1;grid-row:3;min-width:0;min-height:0}
+body[data-layout="tone"] .side-column,body[data-layout="tone"] .workspace-resizer,
+body[data-layout="tone"] .review-panel,body[data-layout="tone"] .bottom-note{display:none!important}
+body[data-layout="tone"] .score-panel .panel-heading{padding:5px 10px;min-height:29px;flex-shrink:0}
+body[data-layout="tone"] .score-panel .panel-heading h2{font-size:11px;margin:0}
+body[data-layout="tone"] .score-panel .panel-heading p,body[data-layout="tone"] .tab-legend,body[data-layout="tone"] .score-footer{display:none}
+body[data-layout="tone"] #tab-view{padding:5px 10px}
+body[data-layout="tone"] #tab-view{display:flex;gap:8px;align-items:stretch;overflow:auto}
+body[data-layout="tone"] .measure-card{flex:0 0 auto;min-width:240px;width:max-content;margin:0}
+body[data-layout="tone"] .measure-head{padding:3px 8px;min-height:22px;font-size:10px;gap:10px}
+body[data-layout="tone"] .measure-head .measure-state{font-size:9px}
+body[data-layout="tone"] .tab-scroll{padding:0;overflow:visible}
+body[data-layout="tone"] .tab-staff{height:calc(var(--tone-score-height,180px) - 61px);min-width:0;width:auto;max-width:none}
+body[data-layout="tone"] .measure-insertion,body[data-layout="tone"] .measure-head button,
+body[data-layout="tone"] .position-actions,body[data-layout="tone"] .append-position{display:none!important}
+body[data-layout="tone"] .history-actions button{padding:2px 6px;min-height:23px;font-size:10px}
+@media(max-width:1150px){.tone-workbench{grid-template-columns:180px minmax(0,1fr)}#amp-controls{grid-template-columns:190px 190px minmax(220px,1fr)}#amp-controls>section{padding:11px 10px}#amp-song-save-state{display:none}.tone-effect-controls{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){body[data-layout="tone"] .workspace{height:650px;flex:none}.amp-heading{flex-wrap:wrap}.tone-identity{min-width:180px}.tone-workbench{grid-template-columns:160px minmax(0,1fr)}#amp-controls{grid-template-columns:210px 210px 260px}#amp-availability{display:none}#amp-summary{display:none}.tone-save-actions{margin-left:auto}#layout-mode.mode-switch{width:240px;min-width:240px}}
+
+#amp-controls .amp-input .amp-cabinet-control{margin-bottom:10px}
+#amp-controls .amp-input .amp-channel-heading{margin:10px 0 6px}
+#amp-controls .amp-input .amp-styles{margin-bottom:12px}

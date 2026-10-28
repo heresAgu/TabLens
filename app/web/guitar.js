@@ -1,3 +1,8 @@
+import {bankSampleCandidates, bankVoicePlan, chooseBankSample, steelBodyGain, validateBank} from './instrument-bank.js';
+import {decodeBankSample} from './sample-decode.js';
+import {dynamicVolume} from './core.js';
+import {scheduleVibrato} from './vibrato.js';
+
 export function chooseSample(samples, midi, string) {
   const sameString = samples.filter(sample => sample.string === string);
   const candidates = sameString.length ? sameString : samples;
@@ -18,32 +23,45 @@ function bodyRms(buffer, start, end) {
   return Math.sqrt(power / Math.max(1, count));
 }
 
-export function createGuitarInstrument(status = () => {}) {
+export function createGuitarInstrument(status = () => {}, options = {}) {
   let samples, manifestPromise, softManifestPromise;
   let softSamples = [];
   const buffers = new Map();
-  const key = (midi, string) => chooseSample(samples, midi, string);
+  const key = (midi, string, velocity = 70, take = 0) => options.layered
+    ? chooseBankSample(samples, midi, string, velocity, take) : chooseSample(samples, midi, string);
   const softKey = (midi, string) => {
     const sameString = softSamples.filter(sample => sample.string === string);
     return sameString.length ? chooseSample(sameString, midi, string) : null;
   };
   const instrument = (context, midi, when, duration, volume, string,
-    {offset = 0, transitions = [], attack: strokeAttack = 0.004,
-      strumDirection = null, destination = context.destination} = {}) => {
+    {offset = 0, transitions = [], vibratos = [], attack: strokeAttack = 0.004,
+      strumDirection = null, velocity = 70, take = 0, release = 0.025, bodyBoost = false,
+      destination = context.destination} = {}) => {
     const voices = [], end = when + Math.max(0.025, duration);
     const baseVolume = Math.max(volume, ...transitions.map(item => item.volume ?? volume), 0.001);
+    const output = options.layered ? context.createGain() : null;
+    if (output) {
+      const gain = options.outputGain ?? 1;
+      output.gain.setValueAtTime(gain * (bodyBoost ? steelBodyGain(offset) : 1), when);
+      if (bodyBoost) for (const time of [.07, .16, .3, .7]) {
+        if (time > offset) output.gain.linearRampToValueAtTime(gain * steelBodyGain(time), when + time - offset);
+      }
+      output.connect(destination);
+    }
     const chainGain = context.createGain();
-    chainGain.connect(destination);
+    chainGain.connect(output ?? destination);
     let endedVoices = 0;
     const makeVoice = (pitch, start, finish, loudness, sampleOffset = 0,
-      attack = 0.004, {soft = false, tailFactor = 1} = {}) => {
-      const sample = soft ? softKey(pitch, string) ?? key(pitch, string) : key(pitch, string);
+      attack = 0.004, {soft = false, tailFactor = 1, samplePitch = pitch} = {}) => {
+      const sample = soft ? softKey(samplePitch, string) ?? key(samplePitch, string, velocity, take)
+        : key(samplePitch, string, velocity, take);
       const buffer = buffers.get(sample.url);
       if (!buffer) throw new Error('吉他音源尚未准备好');
       const source = context.createBufferSource(), gain = context.createGain();
       source.buffer = buffer;
       const rate = frequency(pitch) / sample.frequency;
       source.playbackRate.setValueAtTime(rate, start);
+      scheduleVibrato(source.detune,vibratos,{when:start,offset:offset+start-when,duration:finish-start});
       source.connect(gain); gain.connect(chainGain);
       const level = loudness * 2;
       gain.gain.setValueAtTime(0, start);
@@ -52,24 +70,25 @@ export function createGuitarInstrument(status = () => {}) {
         // same-string onset. Resume at the corresponding point of this envelope.
         const body = elapsed => elapsed <= 0.11 ? 1 : elapsed >= 0.24 ? tailFactor :
           1 - (1 - tailFactor) * (elapsed - 0.11) / 0.13;
-        const release = Math.max(start + attack, finish - 0.025);
+        const releaseStart = Math.max(start + attack, finish - release);
         gain.gain.linearRampToValueAtTime(level * body(sampleOffset), start + attack);
         const hold = start + 0.11 - sampleOffset;
-        if (hold > start + attack && hold < release) gain.gain.setValueAtTime(level, hold);
+        if (hold > start + attack && hold < releaseStart) gain.gain.setValueAtTime(level, hold);
         const drop = start + 0.24 - sampleOffset;
-        if (drop > start + attack && drop < release)
+        if (drop > start + attack && drop < releaseStart)
           gain.gain.linearRampToValueAtTime(level * tailFactor, drop);
-        gain.gain.setValueAtTime(level * body(sampleOffset + release - start), release);
+        gain.gain.setValueAtTime(level * body(sampleOffset + releaseStart - start), releaseStart);
       } else {
-        gain.gain.linearRampToValueAtTime(level, start + attack);
-        gain.gain.setValueAtTime(level, Math.max(start + attack, finish - 0.025));
+        const resumedRelease = options.layered ? Math.min(1, duration / release) : 1;
+        gain.gain.linearRampToValueAtTime(level * resumedRelease, start + attack);
+        gain.gain.setValueAtTime(level * resumedRelease, Math.max(start + attack, finish - release));
       }
       gain.gain.linearRampToValueAtTime(0, finish);
       source.start(start, Math.min(Math.max(0, buffer.duration - 0.01), sampleOffset * rate));
       source.stop(finish + 0.01);
       source.onended = () => {
         source.disconnect(); gain.disconnect();
-        if (++endedVoices === voices.length) chainGain.disconnect();
+        if (++endedVoices === voices.length) {chainGain.disconnect(); output?.disconnect();}
       };
       const voice = {source, gain, sample, buffer, start, rate, level, sampleOffset};
       voices.push(voice);
@@ -81,12 +100,14 @@ export function createGuitarInstrument(status = () => {}) {
       voice.gain.gain.linearRampToValueAtTime(0, at + seconds);
       try { voice.source.stop(at + seconds + 0.01); } catch {}
     };
-    let currentMidi = midi, currentVolume = volume, lastAt = 0;
+    let currentMidi = midi, sampleMidi = midi, currentVolume = volume, lastAt = 0;
     for (const transition of transitions) {
       if (transition.at <= offset) {
         currentMidi = transition.midi;
         currentVolume = transition.volume ?? currentVolume;
-        lastAt = transition.at;
+        // Bends keep the vibrating note's recording and sample position. Their
+        // target pitches need not have separate recordings loaded at all.
+        if (transition.type !== 'bend') { sampleMidi = transition.midi; lastAt = transition.at; }
       } else break;
     }
     const rampStart = t => t.type === 'bend' ? t.begin : t.at - t.gap * t.ratio;
@@ -104,16 +125,18 @@ export function createGuitarInstrument(status = () => {}) {
     const graceSlide = !!transitions[0]?.graceSlide;
     const sampleOffset = offset > 0 && transitions.length ?
       0.055 + Math.max(0, offset - lastAt) : graceSlide ? 0.055 : offset;
-    const quiet = strumDirection === 'up' ? softKey(currentMidi, string) : null;
+    const quiet = !options.layered && strumDirection === 'up' ? softKey(currentMidi, string) : null;
     const useSoftUp = strumDirection === 'up' && !transitions.length &&
       !!quiet && buffers.has(quiet.url);
+    // A resumed ramp may be between frets: change playback rate using the
+    // prepared source note, rather than looking up that temporary pitch.
     let active = useSoftUp ? [
       makeVoice(currentMidi, when, end, baseVolume * 0.84, sampleOffset,
         strokeAttack, {soft: true}),
       makeVoice(currentMidi, when, end, baseVolume * 0.45, sampleOffset,
         strokeAttack, {tailFactor: 0.70})
     ] : [makeVoice(currentMidi, when, end, baseVolume, sampleOffset,
-      graceSlide ? 0.018 : strokeAttack)];
+      graceSlide ? 0.018 : strokeAttack, {samplePitch: sampleMidi})];
     const addBodyLayer = (transition, index, arrival, targetRatio) => {
       const main = active[0];
       const first = bodyRms(main.buffer, 0.08 * main.rate, 0.18 * main.rate);
@@ -122,7 +145,7 @@ export function createGuitarInstrument(status = () => {}) {
         (main.sampleOffset + playedFor + 0.08) * main.rate,
         (main.sampleOffset + playedFor + 0.18) * main.rate);
       if (first <= 0 || remaining / first >= targetRatio) return;
-      const sample = key(transition.midi, string), buffer = buffers.get(sample.url);
+      const sample = key(transition.midi, string, velocity, take), buffer = buffers.get(sample.url);
       const targetRate = frequency(transition.midi) / sample.frequency;
       const unit = bodyRms(buffer, (0.055 + 0.08) * targetRate,
         (0.055 + 0.18) * targetRate);
@@ -185,19 +208,21 @@ export function createGuitarInstrument(status = () => {}) {
       }
     };
   };
-  instrument.naturalDuration = (midi, string) => {
-    const sample = key(midi, string), buffer = buffers.get(sample.url);
+  if (options.layered) instrument.shapePlan = (plan, data, settings) => bankVoicePlan(plan, data, settings, options);
+  instrument.naturalDuration = (midi, string, velocity = 70) => {
+    const sample = key(midi, string, velocity), buffer = buffers.get(sample.url);
     return buffer.duration / (frequency(midi) / sample.frequency);
   };
   instrument.prepare = async (context, events) => {
     status('正在加载所需吉他音符…');
     try {
-      manifestPromise ??= fetch('/audio/guitar/manifest.json').then(async response => {
+      manifestPromise ??= fetch(options.manifestUrl ?? '/audio/guitar/manifest.json').then(async response => {
         if (!response.ok) throw new Error('未找到转换后的吉他音源，可切换基础合成音色');
-        return (await response.json()).samples;
+        const manifest = await response.json();
+        return (options.layered ? validateBank(manifest, options.id) : manifest).samples;
       }).catch(error => { manifestPromise = null; throw error; });
       samples = await manifestPromise;
-      if (events.some(event => event.strum?.direction === 'up' && event.midi.length > 1)) {
+      if (!options.layered && events.some(event => event.strum?.direction === 'up' && event.midi.length > 1)) {
         softManifestPromise ??= fetch('/audio/guitar/soft/manifest.json').then(async response => {
           const items = response.ok ? (await response.json()).samples : [];
           return Array.isArray(items) ? items : [];
@@ -206,17 +231,36 @@ export function createGuitarInstrument(status = () => {}) {
       }
       const needed = new Map(), quietNeeded = new Map();
       for (const event of events) for (const [index, midi] of event.midi.entries()) {
-        const sample = key(midi, event.strings?.[index]); needed.set(sample.url, sample);
+        const velocities = options.layered && (event.techniques?.[index] || event.graces?.[index])
+          ? [40, 70, 100] : [dynamicVolume(event.dynamics?.[index])];
+        // Equally close pitches can each have take 0. Playback rotates through
+        // every matching recording, not only max(manifest.take) + 1 of them.
+        for (const velocity of velocities) {
+          const candidates = options.layered
+            ? bankSampleCandidates(samples, midi, event.strings?.[index], velocity)
+            : [key(midi, event.strings?.[index], velocity)];
+          for (const sample of candidates) needed.set(sample.url, sample);
+        }
         if (event.strum?.direction === 'up' && event.midi.length > 1) {
           const quiet = softKey(midi, event.strings?.[index]);
           if (quiet) quietNeeded.set(quiet.url, quiet);
         }
       }
-      await Promise.all([...needed.keys()].filter(url => !buffers.has(url)).map(async url => {
+      const pending = [...needed.keys()].filter(url => !buffers.has(url));
+      const load = async url => {
         const response = await fetch(url);
         if (!response.ok) throw new Error('吉他采样文件无法读取');
-        buffers.set(url, await context.decodeAudioData(await response.arrayBuffer()));
-      }));
+        const bytes = await response.arrayBuffer();
+        if (options.layered) {
+          const sample = needed.get(url), expected = frequency(sample.sourceMidi ?? sample.midi);
+          const decoded = await decodeBankSample(context, bytes, expected);
+          buffers.set(url, decoded.buffer);
+          for (const item of samples) if (item.url === url) item.frequency = decoded.frequency;
+        } else buffers.set(url, await context.decodeAudioData(bytes));
+      };
+      const concurrency = options.layered ? 6 : Math.max(1, pending.length);
+      for (let start = 0; start < pending.length; start += concurrency)
+        await Promise.all(pending.slice(start, start + concurrency).map(load));
       await Promise.all([...quietNeeded.keys()].filter(url => !buffers.has(url)).map(async url => {
         try {
           const response = await fetch(url);
@@ -224,7 +268,7 @@ export function createGuitarInstrument(status = () => {}) {
             await context.decodeAudioData(await response.arrayBuffer()));
         } catch { /* A missing quiet take falls back to the regular sample. */ }
       }));
-      status('本地吉他采样已就绪');
+      status(options.name ? options.name + '已就绪' : '本地吉他采样已就绪');
     } catch (error) { status('音源加载失败，可切换基础合成'); throw error; }
   };
   return instrument;

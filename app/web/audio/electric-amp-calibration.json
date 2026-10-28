@@ -1,0 +1,560 @@
+{
+  "version": 1,
+  "target": -21,
+  "method": "K-like gated audition comparison; fixed control-dependent compensation",
+  "presets": {
+    "clean": [
+      {
+        "drive": 0,
+        "brightness": 0,
+        "gainDb": 36.57629967830001,
+        "peakAfter": 0.40916808820505046
+      },
+      {
+        "drive": 0,
+        "brightness": 50,
+        "gainDb": 36.21668070016472,
+        "peakAfter": 0.4022972104539535
+      },
+      {
+        "drive": 0,
+        "brightness": 100,
+        "gainDb": 35.4804999168812,
+        "peakAfter": 0.4048709604001891
+      },
+      {
+        "drive": 25,
+        "brightness": 0,
+        "gainDb": 27.637278867141575,
+        "peakAfter": 0.41120011341106505
+      },
+      {
+        "drive": 25,
+        "brightness": 50,
+        "gainDb": 27.239343084074996,
+        "peakAfter": 0.4024826770136861
+      },
+      {
+        "drive": 25,
+        "brightness": 100,
+        "gainDb": 26.503649811090384,
+        "peakAfter": 0.40316302520269803
+      },
+      {
+        "drive": 50,
+        "brightness": 0,
+        "gainDb": 18.74046915349294,
+        "peakAfter": 0.4096217850218513
+      },
+      {
+        "drive": 50,
+        "brightness": 50,
+        "gainDb": 18.31961533937411,
+        "peakAfter": 0.39969209037816694
+      },
+      {
+        "drive": 50,
+        "brightness": 100,
+        "gainDb": 17.588488718633087,
+        "peakAfter": 0.389543590664982
+      },
+      {
+        "drive": 75,
+        "brightness": 0,
+        "gainDb": 10.323350381614759,
+        "peakAfter": 0.3917846035723181
+      },
+      {
+        "drive": 75,
+        "brightness": 50,
+        "gainDb": 9.93734731122644,
+        "peakAfter": 0.38236858888396275
+      },
+      {
+        "drive": 75,
+        "brightness": 100,
+        "gainDb": 9.220991129827787,
+        "peakAfter": 0.36034625498434436
+      },
+      {
+        "drive": 100,
+        "brightness": 0,
+        "gainDb": 4.730519685544724,
+        "peakAfter": 0.34448897573773996
+      },
+      {
+        "drive": 100,
+        "brightness": 50,
+        "gainDb": 4.228374454132794,
+        "peakAfter": 0.334053577310572
+      },
+      {
+        "drive": 100,
+        "brightness": 100,
+        "gainDb": 3.2949612469528162,
+        "peakAfter": 0.34426650517808166
+      }
+    ],
+    "overdrive": [
+      {
+        "drive": 0,
+        "brightness": 0,
+        "gainDb": 21.51406887254391,
+        "peakAfter": 0.36234391271582583
+      },
+      {
+        "drive": 0,
+        "brightness": 50,
+        "gainDb": 21.009061712426018,
+        "peakAfter": 0.3750652833228229
+      },
+      {
+        "drive": 0,
+        "brightness": 100,
+        "gainDb": 20.10933911619611,
+        "peakAfter": 0.4087588567044276
+      },
+      {
+        "drive": 25,
+        "brightness": 0,
+        "gainDb": 12.846209056815432,
+        "peakAfter": 0.36117915033843906
+      },
+      {
+        "drive": 25,
+        "brightness": 50,
+        "gainDb": 12.311563103566243,
+        "peakAfter": 0.34990010938895977
+      },
+      {
+        "drive": 25,
+        "brightness": 100,
+        "gainDb": 11.42521185839498,
+        "peakAfter": 0.38424483957992805
+      },
+      {
+        "drive": 50,
+        "brightness": 0,
+        "gainDb": 5.3944436238013616,
+        "peakAfter": 0.34926964586323683
+      },
+      {
+        "drive": 50,
+        "brightness": 50,
+        "gainDb": 4.911699143024528,
+        "peakAfter": 0.3463340505608336
+      },
+      {
+        "drive": 50,
+        "brightness": 100,
+        "gainDb": 3.992084178190961,
+        "peakAfter": 0.3402605246052523
+      },
+      {
+        "drive": 75,
+        "brightness": 0,
+        "gainDb": 0.6813118022371683,
+        "peakAfter": 0.31948955264599654
+      },
+      {
+        "drive": 75,
+        "brightness": 50,
+        "gainDb": 0.03866933762094504,
+        "peakAfter": 0.3202103312412633
+      },
+      {
+        "drive": 75,
+        "brightness": 100,
+        "gainDb": -1.1158175132874923,
+        "peakAfter": 0.31284738123216066
+      },
+      {
+        "drive": 100,
+        "brightness": 0,
+        "gainDb": -1.5717802586262373,
+        "peakAfter": 0.30102848398493476
+      },
+      {
+        "drive": 100,
+        "brightness": 50,
+        "gainDb": -2.475287167067716,
+        "peakAfter": 0.2934368386361035
+      },
+      {
+        "drive": 100,
+        "brightness": 100,
+        "gainDb": -4.068442325686622,
+        "peakAfter": 0.2748761776513985
+      }
+    ],
+    "rock": [
+      {
+        "drive": 0,
+        "brightness": 0,
+        "gainDb": 6.964545015446333,
+        "peakAfter": 0.3449879192961184
+      },
+      {
+        "drive": 0,
+        "brightness": 50,
+        "gainDb": 6.475987515288793,
+        "peakAfter": 0.34414151915142
+      },
+      {
+        "drive": 0,
+        "brightness": 100,
+        "gainDb": 5.661788611434563,
+        "peakAfter": 0.370280706686086
+      },
+      {
+        "drive": 25,
+        "brightness": 0,
+        "gainDb": 1.6449823153730776,
+        "peakAfter": 0.3563226877829321
+      },
+      {
+        "drive": 25,
+        "brightness": 50,
+        "gainDb": 1.088285004627135,
+        "peakAfter": 0.3509443301171969
+      },
+      {
+        "drive": 25,
+        "brightness": 100,
+        "gainDb": 0.0972267638432669,
+        "peakAfter": 0.3372853329832141
+      },
+      {
+        "drive": 50,
+        "brightness": 0,
+        "gainDb": -0.8966455606636998,
+        "peakAfter": 0.32783933660072845
+      },
+      {
+        "drive": 50,
+        "brightness": 50,
+        "gainDb": -1.675188649629586,
+        "peakAfter": 0.3254989975603527
+      },
+      {
+        "drive": 50,
+        "brightness": 100,
+        "gainDb": -3.037950018197076,
+        "peakAfter": 0.31059153977940446
+      },
+      {
+        "drive": 75,
+        "brightness": 0,
+        "gainDb": -1.9685342265209478,
+        "peakAfter": 0.2910182350517742
+      },
+      {
+        "drive": 75,
+        "brightness": 50,
+        "gainDb": -2.9928141611314665,
+        "peakAfter": 0.2838794973974266
+      },
+      {
+        "drive": 75,
+        "brightness": 100,
+        "gainDb": -4.711981988234037,
+        "peakAfter": 0.2651231327641477
+      },
+      {
+        "drive": 100,
+        "brightness": 0,
+        "gainDb": -2.344865405049031,
+        "peakAfter": 0.2798218012725396
+      },
+      {
+        "drive": 100,
+        "brightness": 50,
+        "gainDb": -3.5007543958860765,
+        "peakAfter": 0.26909114115197313
+      },
+      {
+        "drive": 100,
+        "brightness": 100,
+        "gainDb": -5.4054774632064735,
+        "peakAfter": 0.24796803931127584
+      }
+    ],
+    "clean:modern": [
+      {
+        "drive": 0,
+        "brightness": 0,
+        "gainDb": 29.75055925893934,
+        "peakAfter": 0.39333291727332237
+      },
+      {
+        "drive": 0,
+        "brightness": 50,
+        "gainDb": 29.301327891309125,
+        "peakAfter": 0.450138127207147
+      },
+      {
+        "drive": 0,
+        "brightness": 100,
+        "gainDb": 28.38052186921122,
+        "peakAfter": 0.5030778462640684
+      },
+      {
+        "drive": 25,
+        "brightness": 0,
+        "gainDb": 20.811565330940518,
+        "peakAfter": 0.3935735885649125
+      },
+      {
+        "drive": 25,
+        "brightness": 50,
+        "gainDb": 20.324123425187146,
+        "peakAfter": 0.44859259292034537
+      },
+      {
+        "drive": 25,
+        "brightness": 100,
+        "gainDb": 19.403959339497582,
+        "peakAfter": 0.5019355133373318
+      },
+      {
+        "drive": 50,
+        "brightness": 0,
+        "gainDb": 11.915764520975005,
+        "peakAfter": 0.38417850197906445
+      },
+      {
+        "drive": 50,
+        "brightness": 50,
+        "gainDb": 11.406003200502425,
+        "peakAfter": 0.4334394784189505
+      },
+      {
+        "drive": 50,
+        "brightness": 100,
+        "gainDb": 10.491238441925237,
+        "peakAfter": 0.4888148649663595
+      },
+      {
+        "drive": 75,
+        "brightness": 0,
+        "gainDb": 3.5059571868554142,
+        "peakAfter": 0.3716266561895249
+      },
+      {
+        "drive": 75,
+        "brightness": 50,
+        "gainDb": 3.0340793242206674,
+        "peakAfter": 0.37160416926880263
+      },
+      {
+        "drive": 75,
+        "brightness": 100,
+        "gainDb": 2.1381699804808383,
+        "peakAfter": 0.38386254940416303
+      },
+      {
+        "drive": 100,
+        "brightness": 0,
+        "gainDb": -2.1621469736930514,
+        "peakAfter": 0.3104039523919017
+      },
+      {
+        "drive": 100,
+        "brightness": 50,
+        "gainDb": -2.7695906575430316,
+        "peakAfter": 0.32744118119451954
+      },
+      {
+        "drive": 100,
+        "brightness": 100,
+        "gainDb": -3.9107925099758485,
+        "peakAfter": 0.3356872843109465
+      }
+    ],
+    "overdrive:modern": [
+      {
+        "drive": 0,
+        "brightness": 0,
+        "gainDb": 14.64590514956226,
+        "peakAfter": 0.399378613878128
+      },
+      {
+        "drive": 0,
+        "brightness": 50,
+        "gainDb": 14.038526698890069,
+        "peakAfter": 0.4544489537281973
+      },
+      {
+        "drive": 0,
+        "brightness": 100,
+        "gainDb": 12.937542376683203,
+        "peakAfter": 0.5047672025923268
+      },
+      {
+        "drive": 25,
+        "brightness": 0,
+        "gainDb": 5.977851496498644,
+        "peakAfter": 0.35948505563382055
+      },
+      {
+        "drive": 25,
+        "brightness": 50,
+        "gainDb": 5.343593624360047,
+        "peakAfter": 0.398627904344291
+      },
+      {
+        "drive": 25,
+        "brightness": 100,
+        "gainDb": 4.259661383213126,
+        "peakAfter": 0.45494587612493304
+      },
+      {
+        "drive": 50,
+        "brightness": 0,
+        "gainDb": -1.4740836427633948,
+        "peakAfter": 0.3479950640128188
+      },
+      {
+        "drive": 50,
+        "brightness": 50,
+        "gainDb": -2.055123423953267,
+        "peakAfter": 0.34499437496191615
+      },
+      {
+        "drive": 50,
+        "brightness": 100,
+        "gainDb": -3.170812073790403,
+        "peakAfter": 0.3664570700379394
+      },
+      {
+        "drive": 75,
+        "brightness": 0,
+        "gainDb": -6.258820723784267,
+        "peakAfter": 0.2990399001059412
+      },
+      {
+        "drive": 75,
+        "brightness": 50,
+        "gainDb": -7.032270698947219,
+        "peakAfter": 0.3160006958802376
+      },
+      {
+        "drive": 75,
+        "brightness": 100,
+        "gainDb": -8.422530327046028,
+        "peakAfter": 0.3262306736600483
+      },
+      {
+        "drive": 100,
+        "brightness": 0,
+        "gainDb": -8.696310586977674,
+        "peakAfter": 0.278536774226641
+      },
+      {
+        "drive": 100,
+        "brightness": 50,
+        "gainDb": -9.78177357600211,
+        "peakAfter": 0.2706656468308335
+      },
+      {
+        "drive": 100,
+        "brightness": 100,
+        "gainDb": -11.651033345303121,
+        "peakAfter": 0.2561171644360428
+      }
+    ],
+    "rock:modern": [
+      {
+        "drive": 0,
+        "brightness": 0,
+        "gainDb": 0.08315515718159974,
+        "peakAfter": 0.3452551460209559
+      },
+      {
+        "drive": 0,
+        "brightness": 50,
+        "gainDb": -0.49800728623494944,
+        "peakAfter": 0.33475323174280536
+      },
+      {
+        "drive": 0,
+        "brightness": 100,
+        "gainDb": -1.4967677321582098,
+        "peakAfter": 0.3878506523941256
+      },
+      {
+        "drive": 25,
+        "brightness": 0,
+        "gainDb": -5.285173689735037,
+        "peakAfter": 0.328940899880762
+      },
+      {
+        "drive": 25,
+        "brightness": 50,
+        "gainDb": -5.95369816568573,
+        "peakAfter": 0.32040869796646293
+      },
+      {
+        "drive": 25,
+        "brightness": 100,
+        "gainDb": -7.155268868154231,
+        "peakAfter": 0.30328926421567665
+      },
+      {
+        "drive": 50,
+        "brightness": 0,
+        "gainDb": -7.987553633136867,
+        "peakAfter": 0.2837374615005164
+      },
+      {
+        "drive": 50,
+        "brightness": 50,
+        "gainDb": -8.921848346406641,
+        "peakAfter": 0.2763472248338659
+      },
+      {
+        "drive": 50,
+        "brightness": 100,
+        "gainDb": -10.538644161380041,
+        "peakAfter": 0.2569230375179191
+      },
+      {
+        "drive": 75,
+        "brightness": 0,
+        "gainDb": -9.229125733496236,
+        "peakAfter": 0.2524399447301241
+      },
+      {
+        "drive": 75,
+        "brightness": 50,
+        "gainDb": -10.43571412217609,
+        "peakAfter": 0.24128994919811922
+      },
+      {
+        "drive": 75,
+        "brightness": 100,
+        "gainDb": -12.419363910580259,
+        "peakAfter": 0.23319622552462577
+      },
+      {
+        "drive": 100,
+        "brightness": 0,
+        "gainDb": -9.742787547182868,
+        "peakAfter": 0.24126634793164312
+      },
+      {
+        "drive": 100,
+        "brightness": 50,
+        "gainDb": -11.071493865055928,
+        "peakAfter": 0.22848680886268785
+      },
+      {
+        "drive": 100,
+        "brightness": 100,
+        "gainDb": -13.21871573566861,
+        "peakAfter": 0.23033452959153317
+      }
+    ]
+  },
+  "modernCabinetMethod": "Fixed full-phrase RMS match to the calibrated British cabinet, with 0.65 peak headroom; no per-note normalization."
+}

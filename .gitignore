@@ -21,8 +21,11 @@ Thumbs.db
 
 # Runtime data and personal scores
 /app/.runtime/
+# Optional full-quality guitar packs are installed locally; keep their installer.
+/app/web/audio/instruments/
 /experiments/.runtime/
 /乐谱库/
+/音色库/
 /乐谱图片/
 /*.tablens.json
 /*.agent.json
@@ -51,3 +54,36 @@ Thumbs.db
 /experiments/*.json
 !/experiments/symbol_schema.json
 /experiments/*RESULTS*.md
+
+# Private exports remain local even if copied outside their usual folders
+*.tablens.json
+*.agent.json
+*.tone.json
+*.lnk
+
+# Imported videos, recordings, sound banks and optional model/download archives
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.webm
+*.mp3
+*.flac
+*.aif
+*.aiff
+*.sf2
+*.sf3
+*.nam
+*.zip
+*.7z
+*.rar
+*.tgz
+*.tar.gz
+*.wav
+!/app/web/audio/guitar/*.wav
+!/app/web/audio/guitar/soft/*.wav
+
+# Generated test reports
+.pytest_cache/
+playwright-report/
+test-results/

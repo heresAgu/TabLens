@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TabLens · 可调电吉他试听</title>
+<style>
+:root{color-scheme:dark;font-family:"Segoe UI","Microsoft YaHei",sans-serif;background:#1e1f21;color:#e8e9eb;font-size:14px}
+*{box-sizing:border-box}body{margin:0}main{max-width:1040px;margin:44px auto;padding:0 26px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:25px;gap:16px}
+.brand{font-size:13px;color:#aeb2ba;letter-spacing:.05em}h1{font-size:25px;font-weight:600;margin:6px 0 0}
+.tag{font-size:12px;color:#c3c7cf;border:1px solid #4b4e55;padding:5px 9px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px}
+.panel{background:#282a2d;border:1px solid #373a40;padding:23px;min-width:0}
+.label{font-size:12px;color:#b0b5be;margin-bottom:10px}button,select,input{font:inherit}
+button{border:1px solid #484c54;background:#32353a;color:#e5e7eb;cursor:pointer;border-radius:2px;padding:9px 12px}
+button:hover{background:#3e424a}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #9fbce2;outline-offset:3px}
+button:disabled{cursor:wait;opacity:.5}.presets{display:flex;gap:3px;flex-wrap:wrap}
+.presets button{flex:1;padding:11px 6px;white-space:nowrap;font-size:13px;background:transparent}
+.presets button[aria-pressed=true]{background:#4a5f7b;border-color:#8299b8;color:#fff}
+h2{font-size:21px;font-weight:500;margin:31px 0 5px}.description{color:#b1b7c1;line-height:1.6;font-size:13px;margin:0;min-height:42px}
+select{display:block;width:100%;background:#202225;color:#e5e7eb;border:1px solid #555a64;border-radius:2px;padding:9px;margin-top:7px}
+.clip-label{display:block;margin:24px 0 20px;font-size:12px;color:#b7bdc7}
+.transport{display:flex;align-items:center;gap:8px;margin:21px 0 17px}.primary{background:#d7e0ed;color:#182333;border-color:#d7e0ed;min-width:92px}
+.primary:hover{background:#f2f5f9}.loop{margin-left:auto;display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:#c7ccd4}
+input[type=checkbox]{accent-color:#9fbce2}.progress{width:100%;margin:0;accent-color:#a5bbd7;cursor:pointer}
+.times{display:flex;justify-content:space-between;color:#aeb6c2;font-variant-numeric:tabular-nums;font-size:12px;margin-top:7px}
+.control{margin-bottom:31px}.control-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:13px;font-size:14px}
+.control-head output{font-variant-numeric:tabular-nums;font-size:16px;color:#e6e9ee;min-width:35px;text-align:right}
+.control input{width:100%;margin:0;accent-color:#a5bbd7;cursor:pointer}.ends{display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:#9ba3af}
+.controls-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px;font-size:12px;color:#b2b9c3}
+.reset{padding:5px 8px;font-size:12px;background:transparent}.tip{border:1px solid #717986;border-radius:50%;font-size:10px;padding:0 4px;cursor:help;margin-left:5px}
+.summary{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid #3d4148;padding-top:16px}
+#summary{font-size:12px;color:#c2c8d2;user-select:text;line-height:1.7}.copy{padding:7px 10px;font-size:12px;white-space:nowrap}
+#status{font-size:12px;color:#aeb8c6;min-height:20px;margin-top:19px;line-height:1.6}footer{font-size:12px;color:#919aa7;line-height:1.8;margin-top:18px}
+footer a{color:#b6c9e3}input[type=range]{height:19px}body[data-playing=true] #status{color:#c0d1e8}
+@media(max-width:720px){main{margin:25px auto;padding:0 15px}.grid{grid-template-columns:1fr}.panel{padding:20px}.control{margin-bottom:25px}h2{margin-top:22px}}
+</style>
+<main>
+  <header><div><div class="brand">TabLens / 音色实验</div><h1>电吉他效果试听</h1></div><span class="tag">独立试听</span></header>
+  <div class="grid">
+    <section class="panel" aria-label="试听播放">
+      <div class="label">选择风格</div>
+      <div class="presets" role="group" aria-label="音箱风格">
+        <button type="button" data-preset="clean" aria-pressed="false">A · 清音</button>
+        <button type="button" data-preset="overdrive" aria-pressed="true">B · 轻过载</button>
+        <button type="button" data-preset="rock" aria-pressed="false">C · 摇滚失真</button>
+      </div>
+      <h2 id="preset-title">轻过载</h2>
+      <p class="description" id="preset-description">从轻微粗糙感到更明显的过载，保留拨弦层次。</p>
+      <label class="clip-label">试听片段<select id="clip" disabled aria-label="试听片段"></select></label>
+      <div class="transport">
+        <button type="button" id="play" class="primary" disabled>▶ 播放</button>
+        <button type="button" id="stop" disabled title="停止并回到片段开头">■ 停止</button>
+        <label class="loop"><input type="checkbox" id="loop" checked>循环片段</label>
+      </div>
+      <input id="seek" class="progress" type="range" min="0" max="1000" value="0" aria-label="播放位置" disabled>
+      <div class="times"><span id="elapsed">0:00</span><span id="duration">—</span></div>
+      <p id="status" role="status" aria-live="polite">正在准备试听…</p>
+    </section>
+    <section class="panel" aria-label="音色调节">
+      <div class="controls-title"><span>边听边调 <span class="tip" title="失真与明亮度调整带有响度补偿；不改变演奏中原有的音符轻重。">?</span></span>
+        <button type="button" id="reset" class="reset" title="把当前风格的失真与明亮度恢复到之前试听的默认位置；音量保持不变。">恢复默认</button></div>
+      <div class="control">
+        <label class="control-head" for="drive"><span>失真程度 <span class="tip" title="控制进入音箱的驱动强度。0–100是调节刻度，不是物理失真百分比。50对应本轮默认效果。">?</span></span><output id="drive-value" for="drive">50</output></label>
+        <input type="range" id="drive" min="0" max="100" value="50"><div class="ends"><span>轻</span><span>重</span></div>
+      </div>
+      <div class="control">
+        <label class="control-head" for="brightness"><span>明亮度</span><output id="brightness-value" for="brightness">50</output></label>
+        <input type="range" id="brightness" min="0" max="100" value="50"><div class="ends"><span>柔和</span><span>明亮</span></div>
+      </div>
+      <div class="control" style="margin-bottom:15px">
+        <label class="control-head" for="volume"><span>试听音量</span><output id="volume-value" for="volume">80%</output></label>
+        <input type="range" id="volume" min="0" max="100" value="80"><div class="ends"><span>静音</span><span>100%</span></div>
+      </div>
+      <div class="summary"><output id="summary">轻过载 · 失真 50 · 明亮度 50</output><button type="button" id="copy" class="copy">复制参数</button></div>
+    </section>
+  </div>
+  <footer>参数会记在这个浏览器，尚未写入主应用或乐谱。可先听默认效果，再调到合适的位置，点“复制参数”告诉我。<br>
+    采用同一份直录演奏和箱体响应；未添加混响、延迟或噪声门。响度补偿为近似匹配，仍以实际听感为准。
+    <a href="https://github.com/freepats/electric-guitar-FSBS-direct" target="_blank" rel="noreferrer">直录音源</a> ·
+    <a href="https://github.com/Tinkercaster/tonetinkerer/blob/main/assets/irs/JESTER-IRS-LICENSE.txt" target="_blank" rel="noreferrer">箱体来源</a>
+  </footer>
+</main>
+<script type="module" src="/player.mjs"></script>
+</html>

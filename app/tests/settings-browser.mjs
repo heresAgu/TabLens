@@ -32,6 +32,9 @@ try {
   await page.locator('#default-score-meter').fill('3/4');
   await page.locator('#default-score-capo').fill('2');
   await page.locator('#default-score-sustain').selectOption('timed');
+  await page.locator('#default-score-ending-sustain').selectOption('inherit');
+  const defaultInstrument=await page.locator('#default-score-instrument option[value="steel"]').isEnabled()?'steel':'guitar';
+  await page.locator('#default-score-instrument').selectOption(defaultInstrument);
   await page.locator('#new-score-defaults-form button[type="submit"]').click();
   assert.match(await page.locator('#new-score-defaults-status').textContent(),/已保存/);
   assert.equal(await page.evaluate(()=>localStorage.getItem('tablens.workspace.v1')),before);
@@ -43,6 +46,8 @@ try {
   let score=await page.evaluate(()=>JSON.parse(localStorage.getItem('tablens.workspace.v1')));
   assert.equal(score.tempo,96);assert.deepEqual(score.timeSignature,[3,4]);
   assert.equal(score.capo,2);assert.equal(score.sustain,'timed');
+  assert.equal(score.endingSustain,'inherit');
+  assert.equal(score.instrument,defaultInstrument);
   assert.deepEqual(await page.evaluate(()=>[document.querySelector('#speed').value,
     document.querySelector('#count-in').checked,document.querySelector('#metronome').checked]),['0.75',true,true]);
   const imported={format:'tablens.agent.v1',metadata:{title:'Imported Meter Test',tempo_bpm:120,
@@ -64,12 +69,16 @@ try {
   await page.locator('#source-preview-layout').selectOption('stacked');
   await page.locator('[data-settings-tab="new-score"]').click();
   assert.equal(await page.locator('#default-score-tempo').inputValue(),'96');
+  assert.equal(await page.locator('#default-score-instrument').inputValue(),defaultInstrument);
+  assert.equal(await page.locator('#default-score-ending-sustain').inputValue(),'inherit');
   await page.locator('#default-score-meter').fill('7/7');
   await page.locator('#new-score-defaults-form button[type="submit"]').click();
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('tablens.newScoreDefaults.v1')).tempo),96);
   await page.locator('#reset-new-score-defaults').click();
   assert.equal(await page.locator('#default-score-tempo').inputValue(),'80');
   assert.equal(await page.locator('#default-score-meter').inputValue(),'4/4');
+  assert.equal(await page.locator('#default-score-instrument').inputValue(),'guitar');
+  assert.equal(await page.locator('#default-score-ending-sustain').inputValue(),'natural');
   score=await page.evaluate(()=>JSON.parse(localStorage.getItem('tablens.workspace.v1')));
   assert.equal(score.tempo,120);
   if(process.env.TABLENS_SCREENSHOT)await page.screenshot({path:process.env.TABLENS_SCREENSHOT});

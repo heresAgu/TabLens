@@ -1,8 +1,49 @@
+import {bendError,bendPreset} from './bend.js';
+import {ornamentError} from './ornaments.js';
+import {VIBRATO_PRESETS} from './vibrato.js';
 // Agent v1 is music-only; v2 adds a self-contained source image and a box per measure.
 export const AGENT_FORMAT = 'tablens.agent.v1';
 export const AGENT_SOURCE_FORMAT = 'tablens.agent.v2';
 export const isAgentFormat = value => value === AGENT_FORMAT || value === AGENT_SOURCE_FORMAT;
-const durations = new Set(['1', '1/2', '1/4', '1/8', '1/16', '1/32', '3/8', '3/16']);
+
+function validDuration(value){
+  if(typeof value!=='string'||!(/^\d+(?:\/\d+)?$/).test(value))return false;
+  const [a,b=1]=value.split('/').map(Number);
+  return Number.isSafeInteger(a)&&Number.isSafeInteger(b)&&a>0&&b>0&&b<=4096&&a<=b;
+}
+function readBend(raw,where){
+  const value=object(raw,where);
+  fields(value,['points','type','semitones','reachRatio','release'],where);
+  if(value.points!==undefined){
+    if(Object.keys(value).length!==1)throw new Error(where+'的曲线仅填写 points');
+    const error=bendError(value);if(error)throw new Error(where+'：'+error);
+    return structuredClone(value);
+  }
+  if(value.type!==undefined){
+    if(value.release!==undefined)throw new Error(where+'已用 type 指定回落，不再填写 release');
+    if(!Number.isFinite(value.semitones)||value.semitones<=0||value.semitones>6)throw new Error(where+'幅度须大于0且不超过6个半音');
+    const reach=value.reachRatio??.35;
+    if(!Number.isFinite(reach)||reach<.1||reach>.6)throw new Error(where+'速度须在0.1–0.6之间');
+    try{return bendPreset(value.type,value.semitones,reach);}catch(error){throw new Error(where+'：'+error.message);}
+  }
+  const result={semitones:value.semitones,reachRatio:value.reachRatio??.35,release:value.release??false};
+  const error=bendError(result);if(error)throw new Error(where+'：'+error);
+  return result;
+}
+function readGrace(raw,string,where){
+  const value=object(raw,where);fields(value,['string','fret','articulation','leadBeats'],where);
+  return {string:value.string??string,fret:value.fret,articulation:value.articulation??'slide',leadBeats:value.leadBeats??.125};
+}
+function readVibrato(raw,where){
+  if(raw===true)return {...VIBRATO_PRESETS.standard};
+  const value=object(raw,where);fields(value,['preset','depth','rate','delay'],where);
+  const preset=value.preset??'standard';
+  if(!Object.hasOwn(VIBRATO_PRESETS,preset))throw new Error(where+'预设须为 light、standard 或 wide');
+  const result={...VIBRATO_PRESETS[preset]};
+  for(const key of ['depth','rate','delay'])if(value[key]!==undefined)result[key]=value[key];
+  return result;
+}
+
 const dynamics = new Set(['soft', 'normal', 'strong']);
 
 function object(value, where) {
@@ -112,8 +153,8 @@ export function normalizeAgentDraft(raw) {
       const where = '第' + measure.number + '小节第' + (ei + 1) + '个位置';
       const event = object(rawEvent, where);
       fields(event, ['kind', 'duration', 'notes', 'chordName', 'strum', 'dynamics', 'uncertain_items'], where);
-      if (!Object.hasOwn(event, 'duration') || (event.duration !== null && !durations.has(event.duration)))
-        throw new Error(where + '的 duration 须为模板列出的时值；看不清时填 null');
+      if (!Object.hasOwn(event, 'duration') || (event.duration !== null && !validDuration(event.duration)))
+        throw new Error(where + '的 duration 须为不超过1的正分数（分母最多4096）；看不清时填 null');
       if (!Array.isArray(event.notes)) throw new Error(where + '的 notes 须为音符列表');
       const kind = event.kind ?? (event.notes.length ? 'notes' : null);
       if (!['notes', 'rest', 'unknown'].includes(kind))
@@ -153,7 +194,7 @@ export function normalizeAgentDraft(raw) {
       for (const [ni, rawNote] of event.notes.entries()) {
         const noteWhere = where + '第' + (ni + 1) + '个音符';
         const note = object(rawNote, noteWhere);
-        fields(note, ['string', 'fret', 'dynamics', 'technique'], noteWhere);
+        fields(note, ['string', 'fret', 'dynamics', 'technique', 'tie', 'bend', 'graceBefore', 'vibrato'], noteWhere);
         if (!Number.isInteger(note.string) || note.string < 1 || note.string > 6)
           throw new Error(noteWhere + '的 string 须为1到6；1是最细的高音弦');
         if (strings.has(note.string))
@@ -178,6 +219,17 @@ export function normalizeAgentDraft(raw) {
             throw new Error(noteWhere + '的 slide ratio 须为0.1到0.9');
           normalizedNote.technique = {...technique};
         }
+        if(note.tie!==undefined){
+          if(typeof note.tie!=='boolean')throw new Error(noteWhere+'的 tie 须为布尔值');
+          if(note.tie)normalizedNote.tie=true;
+        }
+        if(note.bend!==undefined)normalizedNote.bend=readBend(note.bend,noteWhere+'的 bend');
+        if(note.graceBefore!==undefined)normalizedNote.graceBefore=readGrace(note.graceBefore,note.string,noteWhere+'的 graceBefore');
+        if(note.vibrato!==undefined)normalizedNote.vibrato=readVibrato(note.vibrato,noteWhere+'的 vibrato');
+        if(normalizedNote.tie&&(normalizedNote.technique||normalizedNote.graceBefore))
+          throw new Error(noteWhere+'的延音续接不能同时添加击勾滑或倚音');
+        const error=ornamentError({...normalizedNote,...(normalizedNote.graceBefore?{graceBefore:{...normalizedNote.graceBefore,id:'agent-grace'}}:{})});
+        if(error)throw new Error(noteWhere+'：'+error);
         normalizedEvent.notes.push(normalizedNote);
       }
       normalizedEvent.notes.sort((a, b) => a.string - b.string);

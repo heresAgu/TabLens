@@ -12,7 +12,9 @@ export function reviewSnapshot(measure) {
       notes:event.notes.map(note=>({
         string:note.string,fret:note.fret,source:note.source??null,
         dynamics:note.dynamics??null,technique:note.technique??null,
-        graceBefore:note.graceBefore??null,bend:note.bend??null
+        ...(note.tieFromNoteId?{tieFromNoteId:note.tieFromNoteId}:{}),
+        graceBefore:note.graceBefore??null,bend:note.bend??null,
+        ...(note.vibrato?{vibrato:note.vibrato}:{})
       }))
     }))
   });

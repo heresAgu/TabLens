@@ -35,6 +35,8 @@ export function setupSettings({onContrastChange,onPracticeChange,onSourceFollowC
   const meter=$('#default-score-meter');
   const capo=$('#default-score-capo');
   const sustain=$('#default-score-sustain');
+  const endingSustain=$('#default-score-ending-sustain');
+  const instrument=$('#default-score-instrument');
   const status=$('#new-score-defaults-status');
   const appearance=window.TabLensTheme;
   const corner=$('#corner-style'),tone=$('#custom-theme-tone');
@@ -49,7 +51,8 @@ export function setupSettings({onContrastChange,onPracticeChange,onSourceFollowC
     sourcePreviewLayout.disabled=!preview.visible;
     const score=getNewScoreDefaults();
     tempo.value=String(score.tempo);meter.value=score.timeSignature.join('/');
-    capo.value=String(score.capo);sustain.value=score.sustain;
+    capo.value=String(score.capo);sustain.value=score.sustain;instrument.value=score.instrument;
+    endingSustain.value=score.endingSustain;
     meter.setCustomValidity('');status.textContent='';
   }
   $('#settings-open').addEventListener('click',()=>{refresh();dialog.showModal();});
@@ -85,7 +88,7 @@ export function setupSettings({onContrastChange,onPracticeChange,onSourceFollowC
     const match=/^(\d{1,2})\/(1|2|4|8|16|32)$/.exec(meter.value.trim());
     if(!match||Number(match[1])<1||Number(match[1])>32){meter.setCustomValidity('拍号请填写如 4/4、3/4、6/8');meter.reportValidity();return;}
     const value={tempo:Number(tempo.value),timeSignature:[Number(match[1]),Number(match[2])],
-      capo:Number(capo.value),sustain:sustain.value};
+      capo:Number(capo.value),sustain:sustain.value,endingSustain:endingSustain.value,instrument:instrument.value};
     try{setNewScoreDefaults(value);status.textContent='已保存，之后新建乐谱时使用';onNewScoreDefaultsChange();}
     catch(error){status.textContent=error.message;}
   });

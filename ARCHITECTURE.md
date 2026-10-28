@@ -14,7 +14,7 @@ PNG / JPG / WebP → 图片定位 → 识图API → 候选乐谱 → 用户确�
                     播放、光标、循环与慢速练习
 ```
 
-此外可把图片与 AGENT_IMPORT_TEMPLATE.md 交给外部 Agent。它先生成音乐结构，再用 `scripts/pack_agent_source.py` 将图片和每小节裁切框打包成 `tablens.agent.v2` JSON；`app/web/agent-format.js` 校验后转入同一乐谱核心。旧的 `tablens.agent.v1` 音乐结构文件继续兼容。这条路径不调用应用内识图 API，原图与音符仍需人工核对。
+此外可把图片与 AGENT_IMPORT_TEMPLATE.md 交给外部 Agent。它先生成音乐结构，再用 `scripts/pack_agent_source.py` 将图片和每小节裁切框打包成 `tablens.agent.v2` JSON；`app/web/agent-format.js` 校验后转入同一乐谱核心。旧的 `tablens.agent.v1` 音乐结构文件继续兼容。音乐结构的可选字段包含 `graceBefore`（默认滑入）、`bend`（预设或曲线）、`vibrato`、`tie:true`；导入器解析并验证连接后转换为原生音符ID。节奏支持精确正整数分数（0–1全音符，分母≤4096），包括三连音与六十四分。这条路径不调用应用内识图 API，原图与音符仍需人工核对。
 
 ## 四个部分
 
@@ -22,6 +22,22 @@ PNG / JPG / WebP → 图片定位 → 识图API → 候选乐谱 → 用户确�
 2. **乐谱核心**：`app/web/core.js`。管理弦、品、同时发声、时值和稳定编号。一个演奏位置包含多个音符，这些音同时弹；演奏位置在小节中按顺序排列。未知时值保留为 `null`，不自动均分或凑拍。
 3. **工作台**：`app/web/tab.js` 负责 TAB 和原图高亮，`app/web/app.js` 处理编辑、撤销、暂存和文件，`app/web/recognition.js` 管理上传、框选、任务及候选预览。`coverage.js` 将每个本机定位到的段落映射为候选小节：成功段落保留音符，未选、失败或无法识别的段落保留原图关联和空小节，并进入校对清单。候选不会自动覆盖当前乐谱；局部替换验证目标小节快照，防止覆盖识别期间的手工修改。
 4. **本地服务**：`app/server.py` 用Python标准库提供界面、谱例、上传和识别任务，只监听本机。Pillow/NumPy用于定位及裁图，requests调用模型。`app/web/playback.js` 调度播放、光标及练习，`guitar.js` 加载本地吉他采样；音源与乐谱模型独立。
+
+音源扩展由 `instrument-bank.js` 管理力度层、重复采样和民谣快扫延音策略，`sample-decode.js` 对可选录音对齐起音并校准轻微音准偏差，`instruments-ui.js` 管理选择及缺失回退。`app/install_instruments.py` 安装完整 WAV／FLAC 至已忽略的本机音源目录；播放按乐谱需要加载，原版采样链路保留。乐谱可选的 `instrument` 字段记录音色 ID，不嵌入音源包；旧文件没有此字段时沿用原版音色。
+
+乐谱可选的 `endingSustain` 保存曲末收尾方式（`natural`、`timed`、`inherit`）；缺省采用自然收尾。优先级为位置 `sustain` > 曲末收尾 > 全谱 `sustain`。`timeline` 的 `endsScore` 标记防止曲中练习片段误用曲末规则，循环播放不采用收尾例外；播放时只改变声部结束时间，不改写音符、时值和技巧连接。
+
+全谱 `sustain` 可设为 `adaptive`（旋律自动收音）。`articulation.js` 根据实际秒数、前后四个位置的时值中位数和后续停顿给出启发式建议，不将小节末尾视为乐句结尾。`timeline` 从全谱生成上下文，供练习片段和单位置试听共用；快速音按时值收音，落点余音可进入停顿，但在下一起音时以短交叠平滑结束；同弦新音、循环边界仍截断旧音。连续扫弦沿用自然延音。建议不保存为识别出的乐句，不自动添加揉弦，单位置手动选择始终优先。
+
+音符可选 `tieFromNoteId`，由 `ties.js` 验证紧邻前一位置的同弦同品连接，可跨小节；`voicePlan` 合并其声部且不生成新攻击。推弦由 `bend.js` 表示为相对品位的0–6半音控制点，时间归一到当前 event；旧 `{semitones,reachRatio,release}` 字段保持原播放时序。`bendStates` 传递续接后的音高，练习从续接段开始时也以正确音高重新起音。`bend-editor.js` 提供动作预设、拖点和数值编辑。
+
+音符可选 `vibrato:{depth,rate,delay}` 保存揉弦的音分幅度、每秒次数与等待秒数。`vibrato.js` 保留原 solo C 实验的240Hz曲线、200ms渐入与70ms渐出；`voicePlan` 为每颗音建立独立的揉弦窗口，合并击勾滑声部时保留相对时间，在推弦到位后、回落前应用。采样的 `detune` 与现有 `playbackRate` 自动化独立叠加，基础合成使用各谐波振荡器的 `detune`。体声补层和暂停恢复都以原声部时间求曲线，避免重置相位；揉弦不增加拨弦、不改写节奏和声部生命周期。字段由 `ornaments.js` 验证、清理和编辑，随可移植乐谱保存。
+
+电吉他由 `electric.js` 将各弦直录汇入共享音箱，再送入播放器总音量；节拍器独立连接总音量。`electric-amp.js` 保留原有三种风格；`neural-amp.js` 按需加载固定版本 NAM WASM，在48 kHz AudioWorklet中运行已试听的JVM OD1采集，提供独立的驱动、明亮度及双箱体交叉淡化。`audio-space.js` 以单位增益直接声加并行回音／短混响。两类音箱都使用固定控制补偿表，不逐音归一化。首次切换可异步加载，已发声采样不取消；暂停／停止淡出并退役旧效果图，重新准备时建立全新图，避免旧回声和模型状态泄漏。`Player` 为实际音符结束时间追加可变的效果尾长，不改写音乐时值，循环不等待曲末尾长。
+
+`electricAmp` 保留 `style/drive/brightness`，新增风格 `lead-soft/lead-modern`，可选 `cabinet: british|modern` 及 `space: {enabled, amount}`。`amp-settings.js` 校验，缺失时仍为原版清音55／50；新预设默认50／50、空间50，完整预设及其后的单项调整随乐谱保存。`amp-ui.js` 按手势提交撤销，不重建播放计划。`install_amp_models.py` 安装固定校验和的可选运行库、模型及许可到忽略目录；缺失资源只回退声音并提示，保留已保存的参数。服务CSP仅额外允许WASM编译，未放开JS动态求值；主播放器请求48 kHz，新模型拒绝错误采样率。`experiments/nam-amps/` 保留校准及与已选试听逐样本核对的代码。
+
+`amp-tone.js` 提供通用数字低中高频和临场感：原生通道把三段均衡放在增益级之间，临场感放在失真后；固定采集音色只能做采集后的均衡，不宣称还原其内部电路。可选 `tone: {bass,middle,treble,presence}` 和 `level` 均使用0–100的存储刻度；未设置时均衡为50、输出为100，保留旧声音。`delay: {enabled,timeMs,feedback,mix}` 与 `reverb: {enabled,mix}` 独立保存，旧 `space` 仅在相应效果没有显式设置时作兼容映射。现代箱体使用独立固定补偿表；声音参数不逐音归一化。本机自定义预设位于 `tablens.ampPresets.v1`，当前音色参数仍完整写入乐谱。
 
 ## 保存格式
 

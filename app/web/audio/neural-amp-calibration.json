@@ -1,0 +1,321 @@
+{
+  "version": 1,
+  "sampleRate": 48000,
+  "reference": {
+    "style": "overdrive",
+    "drive": 55,
+    "brightness": 50,
+    "level": -20.693603960949403
+  },
+  "method": "K-like gated level on one shared melody/dynamics/riff fixture; fixed control-dependent gains; no per-note leveling.",
+  "presets": {
+    "lead-soft:british": [
+      {
+        "drive": 0,
+        "brightness": 0,
+        "gainDb": 13.23726110043895
+      },
+      {
+        "drive": 0,
+        "brightness": 50,
+        "gainDb": 12.462251563887442
+      },
+      {
+        "drive": 0,
+        "brightness": 100,
+        "gainDb": 11.339841301351882
+      },
+      {
+        "drive": 25,
+        "brightness": 0,
+        "gainDb": 12.424211372583365
+      },
+      {
+        "drive": 25,
+        "brightness": 50,
+        "gainDb": 11.531061911989283
+      },
+      {
+        "drive": 25,
+        "brightness": 100,
+        "gainDb": 10.302201998838292
+      },
+      {
+        "drive": 50,
+        "brightness": 0,
+        "gainDb": 11.971649982145294
+      },
+      {
+        "drive": 50,
+        "brightness": 50,
+        "gainDb": 11.025508729726905
+      },
+      {
+        "drive": 50,
+        "brightness": 100,
+        "gainDb": 9.706190795709507
+      },
+      {
+        "drive": 75,
+        "brightness": 0,
+        "gainDb": 11.699132359914785
+      },
+      {
+        "drive": 75,
+        "brightness": 50,
+        "gainDb": 10.686424807585123
+      },
+      {
+        "drive": 75,
+        "brightness": 100,
+        "gainDb": 9.323622252875023
+      },
+      {
+        "drive": 100,
+        "brightness": 0,
+        "gainDb": 11.692626675311672
+      },
+      {
+        "drive": 100,
+        "brightness": 50,
+        "gainDb": 10.661809496061505
+      },
+      {
+        "drive": 100,
+        "brightness": 100,
+        "gainDb": 9.237148363870734
+      }
+    ],
+    "lead-soft:modern": [
+      {
+        "drive": 0,
+        "brightness": 0,
+        "gainDb": 6.027353220056106
+      },
+      {
+        "drive": 0,
+        "brightness": 50,
+        "gainDb": 4.988525709443579
+      },
+      {
+        "drive": 0,
+        "brightness": 100,
+        "gainDb": 3.6800706275220065
+      },
+      {
+        "drive": 25,
+        "brightness": 0,
+        "gainDb": 5.104419320620977
+      },
+      {
+        "drive": 25,
+        "brightness": 50,
+        "gainDb": 3.99194298289191
+      },
+      {
+        "drive": 25,
+        "brightness": 100,
+        "gainDb": 2.553491256357834
+      },
+      {
+        "drive": 50,
+        "brightness": 0,
+        "gainDb": 4.597639983719979
+      },
+      {
+        "drive": 50,
+        "brightness": 50,
+        "gainDb": 3.420793542424967
+      },
+      {
+        "drive": 50,
+        "brightness": 100,
+        "gainDb": 1.923949241283438
+      },
+      {
+        "drive": 75,
+        "brightness": 0,
+        "gainDb": 4.332854854715919
+      },
+      {
+        "drive": 75,
+        "brightness": 50,
+        "gainDb": 3.093049415476166
+      },
+      {
+        "drive": 75,
+        "brightness": 100,
+        "gainDb": 1.523663285363419
+      },
+      {
+        "drive": 100,
+        "brightness": 0,
+        "gainDb": 4.296347098572365
+      },
+      {
+        "drive": 100,
+        "brightness": 50,
+        "gainDb": 3.0407970075489494
+      },
+      {
+        "drive": 100,
+        "brightness": 100,
+        "gainDb": 1.449172614791781
+      }
+    ],
+    "lead-modern:british": [
+      {
+        "drive": 0,
+        "brightness": 0,
+        "gainDb": 12.424211372583365
+      },
+      {
+        "drive": 0,
+        "brightness": 50,
+        "gainDb": 11.531061911989283
+      },
+      {
+        "drive": 0,
+        "brightness": 100,
+        "gainDb": 10.302201998838292
+      },
+      {
+        "drive": 25,
+        "brightness": 0,
+        "gainDb": 11.971649982145294
+      },
+      {
+        "drive": 25,
+        "brightness": 50,
+        "gainDb": 11.025508729726905
+      },
+      {
+        "drive": 25,
+        "brightness": 100,
+        "gainDb": 9.706190795709507
+      },
+      {
+        "drive": 50,
+        "brightness": 0,
+        "gainDb": 11.699132359914785
+      },
+      {
+        "drive": 50,
+        "brightness": 50,
+        "gainDb": 10.686424807585123
+      },
+      {
+        "drive": 50,
+        "brightness": 100,
+        "gainDb": 9.323622252875023
+      },
+      {
+        "drive": 75,
+        "brightness": 0,
+        "gainDb": 11.692626675311672
+      },
+      {
+        "drive": 75,
+        "brightness": 50,
+        "gainDb": 10.661809496061505
+      },
+      {
+        "drive": 75,
+        "brightness": 100,
+        "gainDb": 9.237148363870734
+      },
+      {
+        "drive": 100,
+        "brightness": 0,
+        "gainDb": 11.783899170828093
+      },
+      {
+        "drive": 100,
+        "brightness": 50,
+        "gainDb": 10.700586172884407
+      },
+      {
+        "drive": 100,
+        "brightness": 100,
+        "gainDb": 9.272018034660501
+      }
+    ],
+    "lead-modern:modern": [
+      {
+        "drive": 0,
+        "brightness": 0,
+        "gainDb": 5.104419320620977
+      },
+      {
+        "drive": 0,
+        "brightness": 50,
+        "gainDb": 3.99194298289191
+      },
+      {
+        "drive": 0,
+        "brightness": 100,
+        "gainDb": 2.553491256357834
+      },
+      {
+        "drive": 25,
+        "brightness": 0,
+        "gainDb": 4.597639983719979
+      },
+      {
+        "drive": 25,
+        "brightness": 50,
+        "gainDb": 3.420793542424967
+      },
+      {
+        "drive": 25,
+        "brightness": 100,
+        "gainDb": 1.923949241283438
+      },
+      {
+        "drive": 50,
+        "brightness": 0,
+        "gainDb": 4.332854854715919
+      },
+      {
+        "drive": 50,
+        "brightness": 50,
+        "gainDb": 3.093049415476166
+      },
+      {
+        "drive": 50,
+        "brightness": 100,
+        "gainDb": 1.523663285363419
+      },
+      {
+        "drive": 75,
+        "brightness": 0,
+        "gainDb": 4.296347098572365
+      },
+      {
+        "drive": 75,
+        "brightness": 50,
+        "gainDb": 3.0407970075489494
+      },
+      {
+        "drive": 75,
+        "brightness": 100,
+        "gainDb": 1.449172614791781
+      },
+      {
+        "drive": 100,
+        "brightness": 0,
+        "gainDb": 4.344800648321833
+      },
+      {
+        "drive": 100,
+        "brightness": 50,
+        "gainDb": 3.1100273189545753
+      },
+      {
+        "drive": 100,
+        "brightness": 100,
+        "gainDb": 1.486744869061983
+      }
+    ]
+  }
+}
