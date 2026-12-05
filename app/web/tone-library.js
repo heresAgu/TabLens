@@ -1,4 +1,6 @@
 import {ampSettings} from './amp-settings.js';
+import {platformFetch} from './platform-api.js';
+import {isWebEdition,uiKey} from './ui-context.js';
 
 export function toneParameters(value){const result=ampSettings(value);delete result.presetRef;return result;}
 export function sameTone(a,b){
@@ -8,14 +10,14 @@ export function sameTone(a,b){
 export function createToneLibrary(){
   let presets=[],directory='',ready=false;
   const request=async(path='',value)=>{
-    const response=await fetch('/api/tones'+path,value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
+    const response=await platformFetch('/api/tones'+path,value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
     const data=await response.json();if(!response.ok)throw Error(data.error??'本机音色库操作失败');return data;
   };
   const accept=data=>{presets=data.presets;directory=data.directory;ready=true;return presets;};
   const refresh=async()=>accept(await request());
   return {get presets(){return presets;},get directory(){return directory;},get ready(){return ready;},refresh,
     async load(){
-      await refresh();const key='tablens.ampPresets.v1';
+      await refresh();const key=isWebEdition?uiKey('tablens.ampPresets.v1'):'tablens.ampPresets.v1';
       let old;try{old=JSON.parse(localStorage.getItem(key)||'[]');}catch{return presets;}
       if(Array.isArray(old)&&old.length){
         // Keep the old browser copy until a successful, idempotent migration.

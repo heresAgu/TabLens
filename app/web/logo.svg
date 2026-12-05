@@ -1,7 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TabLens 拨片图标">
-  <rect x="2" y="2" width="60" height="60" rx="16" fill="#1f755e"/>
-  <g transform="rotate(-18 32 32)">
-  <path d="M32 8 C43.5 8 50.7 13.5 52.7 22.7 C55 33.2 42.2 49.5 34.4 55 C32.9 56.4 31.1 56.4 29.6 55 C21.8 49.5 9 33.2 11.3 22.7 C13.3 13.5 20.5 8 32 8 Z" fill="#e7f4ec"/>
-  <path d="M22 22.5h20M24.5 29.5h15M27.7 36.5h8.6" fill="none" stroke="#258064" stroke-width="2.6" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TabLens TL 图标">
+  <title>TabLens</title>
+  <desc>黑色圆角方形内，白色 T 与 L 组成几何标记，两条斜向负形弦线穿过字母。</desc>
+  <rect width="64" height="64" rx="14" fill="#000000"/>
+  <g fill="#ffffff">
+    <path d="M11.5 14H41.5Q42 14 42 14.5V23H32V21H29V49.5Q29 50 28.5 50H19.5Q19 50 19 49.5V23H11.5Q11 23 11 22.5V14.5Q11 14 11.5 14Z"/>
+    <path d="M32 23H42V40H53.5Q54 40 54 40.5V49.5Q54 50 53.5 50H32.5Q32 50 32 49.5Z"/>
   </g>
+  <path d="M17 35.5L44 24.8M17 42.5L44 31.8" fill="none" stroke="#000000" stroke-width="2.8"/>
 </svg>

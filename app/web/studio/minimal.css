@@ -1,0 +1,68 @@
+/* The minimal edition keeps the score and controls in view; detail is on demand. */
+:root[data-edition="studio"] .brand small,
+:root[data-edition="studio"] .score-footer,
+:root[data-edition="studio"] #studio-selection-meta,
+:root[data-edition="studio"] #next-library-count,
+:root[data-edition="studio"] .next-library-meta,
+:root[data-edition="studio"] .next-library-remove,
+:root[data-edition="studio"] .next-library-tools,
+:root[data-edition="studio"] #next-fret-tuning,
+:root[data-edition="studio"] #amp-current-song,
+:root[data-edition="studio"] #amp-song-save-state:not([data-problem="true"]),
+:root[data-edition="studio"] .studio-techniques-empty,
+:root[data-edition="studio"] .studio-hidden-help {display:none!important}
+:root[data-edition="studio"] .score-meta {display:none!important}
+:root[data-edition="studio"] .score-meta:has(#save-status[data-problem="true"]) {display:flex!important}
+:root[data-edition="studio"] .score-meta #score-info {display:none}
+:root[data-edition="studio"] #save-status[data-problem="true"] {color:var(--ui-danger,#c34343)}
+:root[data-edition="studio"] .score-panel>.panel-heading {min-height:48px;padding-block:8px}
+:root[data-edition="studio"] .studio-selection {min-height:48px;padding-block:9px}
+:root[data-edition="studio"] #files-sidebar:not([hidden]) {padding-top:9px}
+:root[data-edition="studio"] #files-sidebar .files-head {display:flex;gap:4px;min-height:34px;margin-bottom:8px}
+:root[data-edition="studio"] #files-sidebar .sidebar-tabs {flex:1;margin:0;gap:2px;padding:0;border:0;background:none}
+:root[data-edition="studio"] #files-sidebar .sidebar-tabs button {flex:0 0 auto;padding:4px 11px;font-size:13px;min-height:30px;border:0;background:none}
+:root[data-edition="studio"] #files-sidebar .sidebar-tabs [aria-selected="true"] {background:var(--ui-accent-soft);color:var(--ui-accent)}
+:root[data-edition="studio"] .studio-library-search {display:flex;align-items:center;gap:4px;flex:none}
+:root[data-edition="studio"] .studio-library-search>.next-library-search {flex:1;min-width:0;height:31px}
+:root[data-edition="studio"] #next-library-filter {width:28px;min-width:28px;padding:5px}
+:root[data-edition="studio"] #next-library-filter.is-filtered {color:var(--ui-accent);background:var(--ui-accent-soft)}
+:root[data-edition="studio"] .next-library-options:not([hidden]) {flex-wrap:wrap;padding:7px;background:var(--ui-control);border-radius:var(--ui-radius);gap:6px}
+:root[data-edition="studio"] .next-library-options .next-library-kinds {width:100%}
+:root[data-edition="studio"] .next-library-options select {flex:1;width:calc(50% - 3px)}
+:root[data-edition="studio"] #files-sidebar .next-library-group h3 {display:none}
+:root[data-edition="studio"] .next-library-group::before {content:attr(data-caption);display:block;margin:6px 8px;color:var(--ui-muted);font-size:11px;line-height:18px}
+:root[data-edition="studio"] .next-library-group[data-caption="乐谱"]::before {display:none}
+:root[data-edition="studio"] .next-library-group+.next-library-group {margin-top:15px}
+:root[data-edition="studio"] .next-library-row {height:32px;min-height:32px;margin:1px 0;border-color:transparent;border-radius:5px}
+:root[data-edition="studio"] .next-library-row.active {border-color:transparent}
+:root[data-edition="studio"] .next-library-row.active::before {display:none}
+:root[data-edition="studio"] .next-library-item {height:30px;min-height:30px;max-width:100%;padding:3px 6px 3px 8px;gap:8px}
+:root[data-edition="studio"] .next-library-glyph svg {width:14px;height:14px}
+:root[data-edition="studio"] .next-library-title {font-size:13px;font-weight:450;line-height:24px}
+:root[data-edition="studio"] .next-library-row.active .next-library-title {font-weight:600}
+:root[data-edition="studio"] .next-library-labels {display:block}
+:root[data-edition="studio"] .next-library-dot {width:5px;height:5px;min-width:5px}
+:root[data-edition="studio"] .studio-row-more {width:25px;height:26px;min-height:26px;padding:0;border:0;background:transparent;color:var(--ui-muted);font-size:19px;flex:none;opacity:0}
+:root[data-edition="studio"] .next-library-row:hover .studio-row-more,
+:root[data-edition="studio"] .next-library-row:focus-within .studio-row-more {opacity:1}
+:root[data-edition="studio"] .next-library-footer {min-height:27px;padding-top:6px;flex-direction:row-reverse;justify-content:space-between}
+:root[data-edition="studio"] .studio-library-menu {position:fixed;z-index:2400;width:256px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;padding:5px;background:var(--ui-surface);border:1px solid var(--ui-border);border-radius:9px;box-shadow:0 8px 32px #12203b30;color:var(--ui-strong)}
+:root[data-edition="studio"] .studio-menu-song {display:block;padding:7px 9px 9px;margin-bottom:4px;border-bottom:1px solid var(--ui-border);font-size:12px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-edition="studio"] .studio-context-action {display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;height:32px;padding:5px 9px;border:0;background:none;text-align:left;font-size:13px;color:var(--ui-strong)}
+:root[data-edition="studio"] .studio-context-action:hover,:root[data-edition="studio"] .studio-context-action:focus-visible {background:var(--ui-accent-soft);color:var(--ui-accent)}
+:root[data-edition="studio"] .studio-menu-symbol {width:16px;text-align:center;font-size:16px;color:var(--ui-muted)}
+:root[data-edition="studio"] .studio-context-danger {color:var(--ui-danger,#c34d4d);margin-top:4px;border-top:1px solid var(--ui-border);border-radius:0}
+:root[data-edition="studio"] .studio-song-details:not([hidden]) {display:grid;grid-template-columns:32px minmax(0,1fr);gap:8px;margin:4px 4px 8px;padding:10px 8px;font-size:12px;line-height:1.5;background:var(--ui-control);border-radius:5px}
+:root[data-edition="studio"] .studio-song-details dt {color:var(--ui-muted)}
+:root[data-edition="studio"] .studio-song-details dd {margin:0;overflow-wrap:anywhere}
+:root[data-edition="studio"] .studio-help-marker {display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:16px;height:16px;margin-left:4px;font-size:11px;font-weight:400;color:var(--ui-muted);opacity:.55;cursor:help}
+:root[data-edition="studio"] .studio-help-marker:hover,:root[data-edition="studio"] .studio-help-marker:focus-visible {opacity:1;color:var(--ui-accent)}
+:root[data-edition="studio"] .editor-panel label:has(>.studio-help-marker) {position:relative}
+:root[data-edition="studio"] .editor-panel label>.studio-help-marker {position:absolute;right:0;top:0;margin:0;opacity:0}
+:root[data-edition="studio"] .editor-panel label:hover>.studio-help-marker,:root[data-edition="studio"] .editor-panel label:focus-within>.studio-help-marker {opacity:.7}
+:root[data-edition="studio"] #settings-dialog .settings-row {min-height:49px;padding-block:11px;align-items:center}
+:root[data-edition="studio"] #next-fretboard .next-fret-actions {margin-left:auto;gap:3px}
+:root[data-edition="studio"] #next-fretboard .next-fret-actions button {min-width:28px;width:28px;height:28px;min-height:28px;padding:0;font-size:0;border:0}
+:root[data-edition="studio"] .next-fret-actions button::before {content:attr(data-minimal-icon);font-size:19px}
+@media(hover:none){:root[data-edition="studio"] .studio-row-more{opacity:1}}
+@media(prefers-reduced-motion:reduce){:root[data-edition="studio"] .studio-library-menu{animation:none}}

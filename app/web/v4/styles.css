@@ -1,0 +1,9 @@
+#web-import-dialog{width:min(600px,calc(100vw - 32px));padding:0;max-height:calc(100dvh - 32px)}
+.web-dialog-heading{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--ui-border);position:sticky;top:0;background:var(--ui-surface);z-index:1}
+.web-dialog-heading h2{margin:0;font-size:18px}.web-dialog-heading button{min-width:32px}
+.web-dialog-body{padding:6px 22px 22px;overflow:auto}.web-dialog-body section{padding:12px 0;border-bottom:1px solid var(--ui-border)}
+.web-dialog-body h3{font-size:15px;margin:8px 0}.web-dialog-body p{font-size:14px;line-height:1.65;color:var(--ui-muted)}
+.web-import-actions{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.web-import-actions a{color:var(--ui-accent)}
+.web-import-footnote{font-size:12px!important}.web-storage-info{font-size:12px;white-space:nowrap;border:0;opacity:.8}
+.web-storage-dialog{width:min(520px,calc(100vw - 32px))}.web-storage-dialog p{line-height:1.7}.web-storage-dialog button{float:right}
+html[data-web-edition="v4"] #next-legacy,html[data-web-edition="v4"] #retry-measure{display:none!important}

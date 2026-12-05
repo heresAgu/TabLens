@@ -1,9 +1,10 @@
+import {uiKey,interfaceName} from './ui-context.js';
 // Device preferences only: layout choices never become part of a saved score.
-const KEY = 'tablens.layout.v1';
+const KEY = uiKey('tablens.layout.v1');
 const defaults = {
-  mode:'review', sideWidth:370, sourceHeight:210, practiceWidth:370, practiceView:'source',
-  dockSide:'left', dockSlots:{full:'score',top:'source',bottom:'editor'},
-  dockRightWidth:null, dockTopHeight:null
+  mode:'review', sideWidth:370, sourceHeight:210, practiceWidth:370, practiceView:'reader', readerVersion:1,
+  dockSide:interfaceName==='next'?'right':'left', dockSlots:interfaceName==='next'?{full:'editor',top:'source',bottom:'score'}:{full:'score',top:'source',bottom:'editor'},
+  dockRightWidth:interfaceName==='next'?320:null, dockTopHeight:interfaceName==='next'?205:null
 };
 const modes = ['review','practice','compose','tone'];
 const panelNames={score:'可编辑六线谱',source:'原图对照',editor:'工作区'};
@@ -25,11 +26,12 @@ export function setupLayout() {
   const state={...defaults,...saved};
   if (!['review','practice','compose'].includes(state.previousMode)) state.previousMode='review';
   if (!modes.includes(state.mode)) state.mode='review';
-  if (!['source','tab'].includes(state.practiceView)) state.practiceView='source';
+  if(saved.readerVersion!==1){state.practiceView='reader';state.readerVersion=1;}
+  if (!['reader','source','tab'].includes(state.practiceView)) state.practiceView='reader';
   if (!Number.isFinite(state.sideWidth)) state.sideWidth=defaults.sideWidth;
   if (!Number.isFinite(state.practiceWidth)) state.practiceWidth=defaults.practiceWidth;
   if (!Number.isFinite(state.sourceHeight)) state.sourceHeight=defaults.sourceHeight;
-  if (!['left','right'].includes(state.dockSide)) state.dockSide='left';
+  if (!['left','right'].includes(state.dockSide)) state.dockSide=defaults.dockSide;
   if (!state.dockSlots || !['full','top','bottom'].every(slot=>panelKeys.includes(state.dockSlots[slot]))
     || new Set(Object.values(state.dockSlots)).size!==3) state.dockSlots={...defaults.dockSlots};
   if (!Number.isFinite(state.dockRightWidth)) state.dockRightWidth=null;
@@ -123,9 +125,11 @@ export function setupLayout() {
     workspace.style.setProperty('--dock-right-width',`${state.dockSide==='left'?state.sideWidth:state.dockRightWidth??Math.round(workspace.clientWidth*.46)}px`);
     workspace.style.setProperty('--dock-top-height',`${state.dockSide==='left'?state.sourceHeight:state.dockTopHeight??Math.round(workspace.clientHeight*.5)}px`);
     sidebar.style.setProperty('--source-height',`${state.sourceHeight}px`);
-    const defaultDock=state.dockSide==='left'&&Object.keys(defaults.dockSlots).every(slot=>state.dockSlots[slot]===defaults.dockSlots[slot]);
-    preset.textContent=defaultDock?'工作区右侧':'恢复默认位置';
-    preset.dataset.tip=defaultDock?'原谱和 TAB 上下排列在左侧，工作区占右侧整高':'恢复 TAB 左侧、原谱和工作区右侧的默认位置';
+    const defaultDock=state.dockSide===defaults.dockSide&&Object.keys(defaults.dockSlots).every(slot=>state.dockSlots[slot]===defaults.dockSlots[slot]);
+    preset.textContent=defaultDock?(interfaceName==='next'?'TAB 左侧整高':'工作区右侧'):'恢复默认位置';
+    preset.dataset.tip=interfaceName==='next'
+      ?(defaultDock?'切换为 TAB 左侧整高，原谱与工作区在右侧':'恢复原谱与 TAB 在左侧、工作区在右侧的新版布局')
+      :(defaultDock?'原谱和 TAB 上下排列在左侧，工作区占右侧整高':'恢复 TAB 左侧、原谱和工作区右侧的默认位置');
     preset.hidden=!canDock;
     for(const panel of Object.values(panels))panel.querySelector('.panel-dock-handle').hidden=preset.hidden;
     modeControl.dataset.active=state.mode;
@@ -153,6 +157,12 @@ export function setupLayout() {
     closeOverlay();changed();
   };
   preset.addEventListener('click',()=>{
+    if(interfaceName==='next'){
+      const isDefault=state.dockSide===defaults.dockSide&&Object.keys(defaults.dockSlots).every(slot=>state.dockSlots[slot]===defaults.dockSlots[slot]);
+      state.dockSide=isDefault?'left':defaults.dockSide;
+      state.dockSlots=isDefault?{full:'score',top:'source',bottom:'editor'}:{...defaults.dockSlots};
+      changed();return;
+    }
     const defaultDock=state.dockSide==='left'&&Object.keys(defaults.dockSlots).every(slot=>state.dockSlots[slot]===defaults.dockSlots[slot]);
     state.dockSide=defaultDock?'right':'left';
     state.dockSlots=defaultDock?{full:'editor',top:'source',bottom:'score'}:{...defaults.dockSlots};
@@ -167,11 +177,26 @@ export function setupLayout() {
   document.addEventListener('pointerdown',event=>{
     if(!overlay.hidden&&!overlay.contains(event.target)&&!event.target.closest('.panel-dock-handle'))closeOverlay();
   });
+  const tabView = panels.score.querySelector('#tab-view');
+  const keepTabInView = change => {
+    const viewportTop = tabView.getBoundingClientRect().top;
+    const first = [...tabView.querySelectorAll('.measure-card')]
+      .find(card => card.getBoundingClientRect().bottom > viewportTop);
+    const offset = first ? first.getBoundingClientRect().top - viewportTop : 0;
+    change();
+    if (!first) return;
+    const card = tabView.querySelector(`[data-measure="${CSS.escape(first.dataset.measure)}"]`);
+    if (card) tabView.scrollTop += card.getBoundingClientRect().top - tabView.getBoundingClientRect().top - offset;
+  };
   const setMode=value=>{
     if(!modes.includes(value))return;
     if(state.mode!==value&&value==='tone')state.previousMode=state.mode;
-    closeOverlay();state.mode=value;apply();persist();
-    document.dispatchEvent(new CustomEvent('tablens:layout-change'));
+    const change=()=>{
+      closeOverlay();state.mode=value;apply();persist();
+      document.dispatchEvent(new CustomEvent('tablens:layout-change'));
+    };
+    if (state.mode !== value && (state.mode === 'practice' || value === 'practice')) keepTabInView(change);
+    else change();
   };
   let suppressClick=false;
   modeControl.addEventListener('click',event=>{
@@ -223,12 +248,13 @@ export function setupLayout() {
   practiceViewControl.addEventListener('click',event=>{
     const button=event.target.closest('[data-practice-view]');
     if(!button||!practiceViewControl.contains(button))return;
-    state.practiceView=button.dataset.practiceView;apply();persist();
+    if (state.practiceView === button.dataset.practiceView) return;
+    keepTabInView(() => { state.practiceView=button.dataset.practiceView;changed(); });
   });
   document.querySelector('#layout-reset').addEventListener('click',()=>{
     state.sideWidth=defaults.sideWidth;state.practiceWidth=defaults.practiceWidth;
     state.sourceHeight=defaults.sourceHeight;state.dockSide=defaults.dockSide;
-    state.dockSlots={...defaults.dockSlots};state.dockRightWidth=null;state.dockTopHeight=null;
+    state.dockSlots={...defaults.dockSlots};state.dockRightWidth=defaults.dockRightWidth;state.dockTopHeight=defaults.dockTopHeight;
     closeOverlay();changed();
   });
   function bind(separator,axis) {

@@ -169,8 +169,10 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--open-browser", action="store_true")
+    parser.add_argument("--interface", choices=("legacy", "next", "studio"), default="legacy")
     args = parser.parse_args()
     address = f"http://127.0.0.1:{PORT}"
+    entry = address + {"legacy": "/", "next": "/next/index.html", "studio": "/studio/index.html"}[args.interface]
     try:
         server = LocalServer(("127.0.0.1", PORT), Handler)
     except OSError:
@@ -181,10 +183,10 @@ def main():
         except Exception:
             raise RuntimeError("TabLens 启动失败：本机8765端口被其他应用占用") from None
         if args.open_browser:
-            webbrowser.open(address)
+            webbrowser.open(entry)
         return
     if args.open_browser:
-        webbrowser.open(address)
+        webbrowser.open(entry)
     try:
         server.serve_forever()
     finally:

@@ -1,0 +1,14 @@
+{
+  "schema": "tablens.web-audio-packlist.v1",
+  "commonRequiredFiles": ["electric-amp-calibration.json", "neural-amp-calibration.json"],
+  "packs": [
+    {"id":"steel","target":"instruments/steel","license":"CC0-1.0","requiredFiles":["manifest.json","LICENSE.txt"]},
+    {"id":"electric","target":"instruments/electric","license":"CC0-1.0","requiredFiles":["manifest.json","LICENSE.txt","source.sfz","checksums.json"]},
+    {"id":"electric-direct","target":"instruments/electric-direct","license":"CC0-1.0","requiredFiles":["manifest.json","LICENSE.txt","source.sfz","checksums.json","cabinet.wav","cabinet-LICENSE.txt"]},
+    {"id":"electric-nam","target":"instruments/electric-nam","license":"GPL-3.0 model; MIT/ISC/MPL runtime; CC0 cabinet","requiredFiles":["manifest.json","jvm-od1.nam","modern.wav","engine/index.js","model-COPYING.txt","models-README.txt","engine-LICENSE.txt","core-LICENSE.txt","Eigen-COPYING.MPL2.txt","nlohmann-LICENSE.txt","AudioDSPTools-LICENSE.txt","cabinet-LICENSE.txt"]},
+    {"id":"electric-tele","target":"instruments/electric-tele","license":"GPL-3.0","sourceAssetRequired":true,"requiredFiles":["manifest.json","LICENSE.txt","SOURCE_README.md"]},
+    {"id":"electric-tele-bridge","target":"instruments/electric-tele-bridge","license":"GPL-3.0","sourceAssetRequired":true,"requiredFiles":["manifest.json","LICENSE.txt","SOURCE_README.md"]},
+    {"id":"electric-lespaul-neck","target":"instruments/electric-lespaul-neck","license":"GPL-3.0","sourceAssetRequired":true,"requiredFiles":["manifest.json","LICENSE.txt","SOURCE_README.md"]},
+    {"id":"electric-lespaul-bridge","target":"instruments/electric-lespaul-bridge","license":"GPL-3.0","sourceAssetRequired":true,"requiredFiles":["manifest.json","LICENSE.txt","SOURCE_README.md"]}
+  ]
+}

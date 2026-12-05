@@ -1,9 +1,13 @@
 (function () {
-  const themeKey='tablens.theme.v1', appearanceKey='tablens.appearance.v1';
+  const next=document.documentElement.dataset.interface==='next';
+  const studio=next&&document.documentElement.dataset.edition==='studio';
+  const prefix=document.documentElement.dataset.webEdition==='v4'?'tablens.v4.':studio?'tablens.studio.':next?'tablens.next.':'tablens.';
+  const themeKey=prefix+'theme.v1', appearanceKey=prefix+'appearance.v1';
   const modes=['system','light','dark','custom'], cycle=['system','light','dark'];
   const names={system:'跟随系统',light:'浅色',dark:'深色',custom:'自定义'};
   const icons={system:'◐',light:'☀',dark:'☾',custom:'◈'};
-  const defaults={corners:'sharp',tone:'dark',darkBackground:'#202020',lightBackground:'#f4f4f4',accent:'#70c69a'};
+  const defaults=studio?{corners:'rounded',tone:'light',darkBackground:'#191e28',lightBackground:'#edf1f8',accent:'#6179a8'}:
+    {corners:'sharp',tone:'dark',darkBackground:'#202020',lightBackground:'#f4f4f4',accent:'#70c69a'};
   const media=window.matchMedia('(prefers-color-scheme: dark)'), root=document.documentElement;
   const props=['--ui-page','--ui-surface','--ui-inset','--ui-control','--ui-control-hover','--ui-border','--line',
     '--ui-accent','--ui-accent-soft','--ui-accent-border','--ui-focus','--ui-primary','--ui-primary-hover','--ui-primary-text','--green'];
@@ -39,7 +43,8 @@
   function read(key){try{return localStorage.getItem(key);}catch{return null;}}
   function write(key,value){try{localStorage.setItem(key,value);}catch{}}
   let preference=read(themeKey);
-  if(!modes.includes(preference))preference='system';
+  const legacyCustom=studio&&preference==='custom';
+  if(!modes.includes(preference))preference=next?'light':'system';
   let stored={};try{stored=JSON.parse(read(appearanceKey))??{};}catch{}
   let appearance={...defaults,...stored};
   if(!['sharp','rounded'].includes(appearance.corners))appearance.corners=defaults.corners;
@@ -47,10 +52,14 @@
   for(const key of ['darkBackground','lightBackground','accent'])if(!validHex(appearance[key]))appearance[key]=defaults[key];
   appearance.darkBackground=normalizeBackground(appearance.darkBackground,'dark');
   appearance.lightBackground=normalizeBackground(appearance.lightBackground,'light');
+  // Studio separates light/dark mode from its own color controls. Keep the old
+  // palette available to the Studio migration without applying two palettes.
+  // Studio persists this mode after its palette migration has been saved.
+  if(legacyCustom)preference=appearance.tone;
 
   function applyPalette(){
     for(const prop of props)root.style.removeProperty(prop);
-    if(preference!=='custom')return;
+    if(studio||preference!=='custom')return;
     const dark=appearance.tone==='dark',page=rgb(appearance[dark?'darkBackground':'lightBackground']);
     const white=[255,255,255],black=[0,0,0];
     const surface=dark?mix(page,white,0.035):mix(page,white,0.45);
@@ -74,13 +83,20 @@
   }
   function syncControls(){
     const toggle=document.getElementById('theme-toggle');
-    if(toggle){toggle.textContent=`${icons[preference]} ${names[preference]}`;
-      toggle.setAttribute('aria-label',`当前主题：${names[preference]}；点击切换跟随系统、浅色和深色`);}
+    if(toggle){
+      if(studio&&toggle.tagName==='SELECT'){
+        toggle.value=preference;toggle.setAttribute('aria-label','界面明暗');
+      }else{
+        toggle.textContent=`${icons[preference]} ${names[preference]}`;
+        toggle.setAttribute('aria-label',`当前主题：${names[preference]}；点击切换跟随系统、浅色和深色`);
+      }
+    }
     const quick=document.getElementById('theme-quick-toggle');
     if(quick){quick.setAttribute('aria-label',`主题：${names[preference]}，打开主题菜单`);
       quick.dataset.tip=`主题：${names[preference]}；点击选择主题`;}
     document.querySelectorAll('[data-theme-choice]').forEach(button=>{
-      button.setAttribute('aria-checked',String(button.dataset.themeChoice===preference));
+      if(studio&&button.dataset.themeChoice==='custom')button.removeAttribute('aria-checked');
+      else button.setAttribute('aria-checked',String(button.dataset.themeChoice===preference));
     });
     const corners=document.getElementById('corner-style'),tone=document.getElementById('custom-theme-tone');
     const background=document.getElementById('custom-theme-background'),accent=document.getElementById('custom-theme-accent');
@@ -94,7 +110,12 @@
     root.dataset.theme=effective;root.dataset.themePreference=preference;root.dataset.corners=appearance.corners;
     applyPalette();syncControls();document.dispatchEvent(new CustomEvent('tablens:theme-change'));
   }
-  function setTheme(value){if(!modes.includes(value))return;preference=value;write(themeKey,value);apply();}
+  function setTheme(value){
+    if(studio&&value==='custom'){
+      document.dispatchEvent(new CustomEvent('tablens:appearance-customize'));return;
+    }
+    if(!modes.includes(value))return;preference=value;write(themeKey,value);apply();
+  }
   function setAppearance(next){
     const merged={...appearance,...next};
     if(!['sharp','rounded'].includes(merged.corners))merged.corners=appearance.corners;
@@ -104,7 +125,7 @@
     merged.lightBackground=normalizeBackground(merged.lightBackground,'light');
     appearance=merged;write(appearanceKey,JSON.stringify(appearance));apply();
   }
-  window.TabLensTheme={getState:()=>({preference,...appearance}),setTheme,setAppearance};
+  window.TabLensTheme={getState:()=>({preference,...appearance,...(studio?{legacyCustom}:{})}),setTheme,setAppearance};
   media.addEventListener('change',()=>{if(preference==='system')apply();});
   document.addEventListener('DOMContentLoaded',()=>{
     const quick=document.getElementById('theme-quick-toggle'),menu=document.getElementById('theme-quick-menu');
@@ -115,23 +136,28 @@
     });
     menu.addEventListener('click',event=>{
       const item=event.target.closest('[data-theme-choice]');if(!item)return;
+      // The custom-color action may open a modal and focus a color control.
+      // Close this menu first and leave that new focus with the modal.
+      if(studio&&item.dataset.themeChoice==='custom'){close();setTheme('custom');return;}
       setTheme(item.dataset.themeChoice);close();quick.focus();
     });
     menu.addEventListener('keydown',event=>{
       if(!['ArrowUp','ArrowDown','Home','End'].includes(event.key))return;
       event.preventDefault();
-      const items=[...menu.querySelectorAll('button')],current=items.indexOf(document.activeElement);
+      const items=[...menu.querySelectorAll('button')].filter(button=>!studio||!button.hidden),current=items.indexOf(document.activeElement);
       const next=event.key==='Home'?0:event.key==='End'?items.length-1:
         (current+(event.key==='ArrowDown'?1:-1)+items.length)%items.length;
       items[next].focus();
     });
-    document.getElementById('theme-customize').addEventListener('click',()=>{
-      close();document.getElementById('settings-open').click();
+    document.getElementById('theme-customize')?.addEventListener('click',()=>{
+      close();if(studio){setTheme('custom');return;}document.getElementById('settings-open').click();
       document.querySelector('[data-settings-tab="appearance"]').click();
     });
     document.addEventListener('pointerdown',event=>{if(!menu.hidden&&!event.target.closest('.theme-quick'))close();});
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){close();quick.focus();}});
-    document.getElementById('theme-toggle').addEventListener('click',()=>{
+    const toggle=document.getElementById('theme-toggle');
+    if(studio&&toggle.tagName==='SELECT')toggle.addEventListener('change',()=>setTheme(toggle.value));
+    else toggle.addEventListener('click',()=>{
       const index=cycle.indexOf(preference);setTheme(cycle[(index+1)%cycle.length]);
     });
     syncControls();

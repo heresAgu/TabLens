@@ -1,0 +1,91 @@
+/* Studio-only presentation. Score ink, source images and audio are not styled here. */
+:root[data-edition="studio"] {--studio-gradient-top:#fbfdff;--studio-gradient-bottom:#c7dbfa}
+:root[data-edition="studio"][data-theme="dark"] {--studio-gradient-top:#151a22;--studio-gradient-bottom:#27374c}
+:root[data-edition="studio"] body {background:linear-gradient(180deg,var(--studio-gradient-top),var(--studio-gradient-bottom));background-attachment:fixed}
+:root[data-edition="studio"][data-studio-appearance-ready] {
+  --studio-glass:color-mix(in srgb,var(--ui-surface) var(--studio-appearance-glass-amount,58%),transparent);
+}
+:root[data-edition="studio"][data-studio-appearance-ready] body {
+  font-size:var(--studio-ui-base-size,14px);
+  background:var(--studio-appearance-background);
+  background-attachment:fixed;
+}
+:root[data-edition="studio"][data-studio-appearance-ready] main,
+:root[data-edition="studio"][data-studio-appearance-ready] .workspace,
+:root[data-edition="studio"][data-studio-appearance-ready] body[data-layout] .workspace {background:transparent}
+/* These tokens are local to UI chrome: the TAB renderer keeps its own ink palette. */
+:root[data-edition="studio"][data-studio-text-custom="true"] :is(.topbar,#files-sidebar,.editor-panel,.practice-panel,.document-bar,.score-panel>.panel-heading,.source-panel>.panel-heading,.score-footer,.next-fret-head,dialog,.studio-popup) {
+  --ui-strong:var(--studio-appearance-text);
+  --ui-muted:var(--studio-appearance-muted);
+  color:var(--studio-appearance-text);
+}
+:root[data-edition="studio"][data-studio-appearance-ready] .document-bar {background:color-mix(in srgb,var(--ui-surface) 68%,transparent)}
+:root[data-edition="studio"][data-studio-appearance-ready] #files-sidebar:not([hidden]) {background:color-mix(in srgb,var(--ui-surface) var(--studio-appearance-sidebar-amount,48%),transparent)}
+
+/* Explicit text controls preserve the zero-size accessible labels of icon buttons. */
+:root[data-edition="studio"][data-studio-appearance-ready] :is(input,select,textarea),
+:root[data-edition="studio"][data-studio-appearance-ready] :is(#save-file,#next-library-new,#studio-import-toggle,[data-editor-tab],.settings-tabs button,.settings-row button,#apply-note,.editor-actions button,.ornament-actions button,.rhythm-field button,.measure-actions button,.studio-popup button,#preview.studio-preview,#studio-techniques-toggle,#studio-appearance-controls button) {font-size:var(--studio-ui-control-size,13px)}
+:root[data-edition="studio"][data-studio-appearance-ready] #layout-mode.mode-switch button,
+:root[data-edition="studio"][data-studio-appearance-ready] .studio-practice-tools #practice-view button,
+:root[data-edition="studio"][data-studio-appearance-ready] #files-sidebar .sidebar-tabs button,
+:root[data-edition="studio"][data-studio-appearance-ready] .next-library-title,
+:root[data-edition="studio"][data-studio-appearance-ready] .effect-section>summary {font-size:var(--studio-ui-control-size,13px)}
+:root[data-edition="studio"][data-studio-appearance-ready] :is(.studio-property-label,.field-pair label,.ornament-editor label,.rhythm-field label,.settings-row label,.settings-label,.settings-hint,.editor-page>p,.studio-techniques-empty,.studio-effects-head>strong,.next-library-kinds button,.document-tab-main,.studio-transport-menu label,#files-query,#play-time) {font-size:var(--studio-ui-label-size,12px)}
+:root[data-edition="studio"][data-studio-appearance-ready] :is(.next-library-meta,.effect-state,.field-pair small,.ornament-editor small,.rhythm-field small,#studio-selection-meta,.studio-version-link,.settings-row p,.settings-page>.settings-hint) {font-size:var(--studio-ui-small-size,11px)}
+:root[data-edition="studio"][data-studio-appearance-ready] .studio-score-identity #score-info,
+:root[data-edition="studio"][data-studio-appearance-ready] .studio-score-identity #save-status {font-size:var(--studio-ui-small-size,11px)}
+:root[data-edition="studio"][data-studio-appearance-ready] .panel-heading :is(h1,h2) {font-size:var(--studio-ui-control-size,13px)}
+:root[data-edition="studio"][data-studio-appearance-ready] #edit-string,
+:root[data-edition="studio"][data-studio-appearance-ready] .studio-number #edit-fret {font-size:calc(var(--studio-ui-control-size,13px) + 2px)}
+/* tab.js reads data-studio-tab-size to expand string spacing and glyph bounds. */
+:root[data-edition="studio"][data-studio-appearance-ready] .fret-number,
+:root[data-edition="studio"][data-studio-appearance-ready] #tab-view .fret-number,
+:root[data-edition="studio"][data-studio-appearance-ready] body[data-layout="practice"][data-practice-view="tab"] .fret-number {font-size:var(--studio-tab-number-size,17px)}
+/* The popup's help button uses ::after for its visible label. */
+:root[data-edition="studio"][data-studio-appearance-ready] .studio-view-menu #score-help {font-size:0}
+:root[data-edition="studio"][data-studio-appearance-ready] .studio-view-menu #score-help::after {font-size:var(--studio-ui-control-size,13px)}
+
+:root[data-edition="studio"] #studio-appearance-controls {margin:0;color:var(--ui-strong);min-width:0}
+:root[data-edition="studio"] .studio-appearance-group {margin:0;padding:15px 0 18px;min-width:0;border:0;border-bottom:1px solid var(--ui-border)}
+:root[data-edition="studio"] .studio-appearance-group legend {float:left;width:100%;margin:0 0 12px;padding:0;font-size:var(--studio-ui-control-size,13px);font-weight:650}
+:root[data-edition="studio"] .studio-appearance-group legend+* {clear:both}
+:root[data-edition="studio"] .studio-appearance-presets {display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+:root[data-edition="studio"] .studio-appearance-presets button {gap:7px;padding:7px 12px;border:1px solid var(--ui-border);background:var(--ui-surface);color:var(--ui-muted);font-weight:500}
+:root[data-edition="studio"] .studio-appearance-presets button[aria-pressed="true"] {border-color:var(--ui-accent);box-shadow:inset 0 0 0 1px var(--ui-accent);color:var(--ui-strong);background:var(--ui-accent-soft)}
+:root[data-edition="studio"] .studio-appearance-preset-swatch {display:block;flex:none;width:19px;height:19px;border:1px solid var(--ui-border);border-radius:4px;background:linear-gradient(180deg,var(--preset-start),var(--preset-end))}
+:root[data-edition="studio"] .studio-appearance-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 18px;align-items:end;min-width:0}
+:root[data-edition="studio"] .studio-appearance-size-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+:root[data-edition="studio"] .studio-appearance-field {display:flex;flex-direction:column;gap:7px;min-width:0;margin:0;font-size:var(--studio-ui-label-size,12px);font-weight:400;color:var(--ui-muted)}
+:root[data-edition="studio"] .studio-appearance-field select {width:100%;min-width:0;height:36px;padding:5px 8px;color:var(--ui-strong);font-size:var(--studio-ui-control-size,13px)}
+:root[data-edition="studio"] .studio-appearance-color-edit {display:flex;align-items:center;gap:5px;min-width:0;height:36px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-surface);padding:3px}
+:root[data-edition="studio"] .studio-appearance-color-edit input[type="color"] {appearance:none;width:31px;height:28px;min-height:0;padding:2px;flex:none;border:0;border-radius:3px;background:transparent;cursor:pointer}
+:root[data-edition="studio"] .studio-appearance-color-edit input[type="color"]::-webkit-color-swatch-wrapper {padding:0}
+:root[data-edition="studio"] .studio-appearance-color-edit input[type="color"]::-webkit-color-swatch {border:0;border-radius:2px}
+:root[data-edition="studio"] .studio-appearance-color-edit input[type="text"] {font-family:Consolas,"SFMono-Regular",monospace;letter-spacing:.02em;width:100%;min-width:0;height:28px;padding:3px 5px;border:0;background:transparent;color:var(--ui-strong);text-transform:uppercase}
+:root[data-edition="studio"] .studio-appearance-color-edit input[aria-invalid="true"] {outline:1px solid var(--ui-danger,#b3403e);outline-offset:0}
+:root[data-edition="studio"] #studio-appearance-accent-field {grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px solid var(--ui-border)}
+:root[data-edition="studio"] #studio-appearance-accent-field .studio-appearance-color-edit {width:178px;max-width:60%;flex:none}
+:root[data-edition="studio"] .studio-appearance-segment {display:flex;min-width:0;border:1px solid var(--ui-border);border-radius:var(--ui-radius);padding:3px;background:var(--ui-control)}
+:root[data-edition="studio"] .studio-appearance-segment button {flex:1;min-width:0;min-height:29px;padding:4px 7px;border:0;background:transparent;color:var(--ui-muted);font-weight:500}
+:root[data-edition="studio"] .studio-appearance-segment button[aria-pressed="true"] {background:var(--ui-surface);color:var(--ui-strong);box-shadow:0 1px 3px #0002}
+:root[data-edition="studio"] .studio-appearance-advanced {border-bottom:1px solid var(--ui-border);padding:0 0 5px}
+:root[data-edition="studio"] .studio-appearance-advanced>summary {padding:14px 0;cursor:pointer;font-size:var(--studio-ui-label-size,12px);color:var(--ui-muted);font-weight:500}
+:root[data-edition="studio"] .studio-appearance-advanced[open]>.studio-appearance-grid {margin-bottom:14px}
+:root[data-edition="studio"] .studio-appearance-range {display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px;margin:0;font-size:var(--studio-ui-label-size,12px);font-weight:400;color:var(--ui-muted)}
+:root[data-edition="studio"] .studio-appearance-range input {grid-column:1/-1;width:100%;margin:0;height:24px;accent-color:var(--ui-primary)}
+:root[data-edition="studio"] .studio-appearance-range output {font-size:var(--studio-ui-small-size,11px);font-variant-numeric:tabular-nums}
+:root[data-edition="studio"] #studio-appearance-workspace-options .settings-row {padding:12px 0;gap:14px}
+:root[data-edition="studio"] #studio-appearance-workspace-options .settings-row p {display:none}
+:root[data-edition="studio"] .studio-appearance-status {margin:8px 0 0;color:var(--ui-muted);font-size:var(--studio-ui-small-size,11px);line-height:1.5}
+:root[data-edition="studio"] .studio-appearance-status:empty {display:none}
+:root[data-edition="studio"] .studio-appearance-footer {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 0;color:var(--ui-muted);font-size:var(--studio-ui-small-size,11px)}
+:root[data-edition="studio"] #studio-appearance-reset {padding:5px 10px;color:var(--ui-muted);background:transparent;border:1px solid var(--ui-border);font-weight:500}
+/* Main actions use the same color that the user is editing. */
+:root[data-edition="studio"][data-studio-appearance-ready] :is(#next-library-new,#apply-note) {background:var(--ui-primary);color:var(--ui-primary-text)}
+:root[data-edition="studio"][data-studio-appearance-ready] :is(#next-library-new,#apply-note):not(:disabled):hover {background:var(--ui-primary-hover)}
+@media(max-width:700px){
+  :root[data-edition="studio"] .studio-appearance-background-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  :root[data-edition="studio"] .studio-appearance-background-grid>label:first-child {grid-column:1/-1}
+  :root[data-edition="studio"] .studio-appearance-advanced>.studio-appearance-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:420px){:root[data-edition="studio"] .studio-appearance-grid {grid-template-columns:minmax(0,1fr)}}

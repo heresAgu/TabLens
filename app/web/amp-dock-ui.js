@@ -2,13 +2,15 @@ import {ELECTRIC_MODELS,ELECTRIC_SOURCE_INFO,PICKUP_NAMES,sourcesForModel,source
 import {ampSettings,AMP_STYLES,ampDefaults,isNeuralAmp,isStudioAmp,ampSource,AMP_SOURCES,
   ampCabinet,AMP_CABINETS,ampSpace,ampTone,ampLevel,ampEffects,ampChorus,AMP_PRESETS,STUDIO_PRESETS} from './amp-settings.js';
 import {createToneLibrary,toneParameters,sameTone} from './tone-library.js';
+import {uiKey,interfaceName,isWebEdition} from './ui-context.js';
 
 export function setupElectricAmp({getScore,instruments,layout,onChange,onSaveSong=()=>{},onInstrumentChange=()=>{},onLoopSelection=()=>{}}){
   const $=id=>document.getElementById(id),panel=$('electric-amp-panel'),workspace=document.querySelector('.workspace');
   workspace.append(panel);
-  const buttons=[$('amp-open'),$('amp-open-practice')],library=createToneLibrary(),preferencesKey='tablens.toneLayout.v1';
-  let staged=null,owner=null,activeOwner=null,meterFrame=null,browserTab='builtin',browserVisible=true,scoreHeight=180,browserSignature='',nameTask=null;
-  try{const saved=JSON.parse(localStorage.getItem(preferencesKey)||'{}');scoreHeight=saved.scoreHeight??180;browserVisible=saved.browserVisible!==false;browserTab=saved.browserTab==='user'?'user':'builtin';}catch{}
+  const buttons=[$('amp-open'),$('amp-open-practice')],library=createToneLibrary(),preferencesKey=uiKey('tablens.toneLayout.v1');
+  const defaultScoreHeight=interfaceName==='next'?220:180;
+  let staged=null,owner=null,activeOwner=null,meterFrame=null,browserTab='builtin',browserVisible=true,scoreHeight=defaultScoreHeight,browserSignature='',nameTask=null;
+  try{const saved=JSON.parse(localStorage.getItem(preferencesKey)||'{}');scoreHeight=saved.scoreHeight??defaultScoreHeight;browserVisible=saved.browserVisible!==false;browserTab=saved.browserTab==='user'?'user':'builtin';}catch{}
   const comparisons=new Map(),current=()=>staged??ampSettings(getScore()?.electricAmp),canEdit=()=>instruments.canUseAmp();
   const message=text=>{$('amp-message').textContent=text;};
   const upgrade=value=>({...value,engine:'studio-v1',style:isNeuralAmp(value)?'overdrive':value.style});
@@ -81,7 +83,7 @@ export function setupElectricAmp({getScore,instruments,layout,onChange,onSaveSon
     $('amp-reset').disabled=!available||!preset||!adjusted;
     $('amp-song-save-state').textContent=$('save-status').textContent;
     $('amp-import-presets').disabled=!library.ready;$('amp-export-presets').disabled=!library.ready||!library.presets.length;
-    $('amp-library-status').textContent=library.ready?`${library.presets.length} 个我的音色 · 本机保存`:'音色库未连接，仍可调整并保存乐谱';
+    $('amp-library-status').textContent=library.ready?`${library.presets.length} 个我的音色 · ${isWebEdition?'当前浏览器保存':'本机保存'}`:'音色库未连接，仍可调整并保存乐谱';
     $('amp-library-status').title=library.directory;
     for(const effect of ['chorus','delay','reverb'])panel.querySelector(`[data-effect="${effect}"]`).dataset.enabled=String(effect==='chorus'?chorus.enabled:effects[effect].enabled);
 
@@ -187,7 +189,7 @@ export function setupElectricAmp({getScore,instruments,layout,onChange,onSaveSon
   });
   $('amp-copy-slot').addEventListener('click',()=>{flush();const ab=comparison();if(!ab)return;const other=ab.active==='a'?'b':'a';ab[other]=ampSettings(current());message('已复制到 '+other.toUpperCase()+'，可以切过去单独调整。');});
 
-  const refresh=async()=>{try{await library.load();browserSignature='';draw();}catch(error){message(error.message+'；请确认本机服务已更新并重新启动。');draw();}};
+  const refresh=async()=>{try{await library.load();browserSignature='';draw();}catch(error){message(error.message+(isWebEdition?'；请检查浏览器是否允许本站保存数据。':'；请确认本机服务已更新并重新启动。'));draw();}};
   const afterLibraryError=async error=>{await library.refresh().catch(()=>{});browserSignature='';draw();message(error.message);};
   const nameDialog=kind=>{
     flush();const user=selectedUser();if(kind==='rename'&&!user)return;

@@ -1,10 +1,11 @@
+import {uiKey} from './ui-context.js';
 // Playback preferences belong to this browser, not to the score file.
 import {INSTRUMENT_IDS} from './instrument-bank.js';
 const STRUM_CONTRAST_KEY = 'tablens.autoStrumContrast.v1';
 const NEW_SCORE_KEY = 'tablens.newScoreDefaults.v1';
 const PRACTICE_KEY = 'tablens.practiceDefaults.v1';
-const SOURCE_FOLLOW_KEY = 'tablens.sourceFollowMode.v1';
-const SOURCE_PREVIEW_KEY = 'tablens.sourcePreview.v1';
+const SOURCE_FOLLOW_KEY = uiKey('tablens.sourceFollowMode.v1');
+const SOURCE_PREVIEW_KEY = uiKey('tablens.sourcePreview.v1');
 export const STRUM_CONTRAST_CHOICES = ['off', 'subtle', 'standard', 'strong'];
 export const DEFAULT_NEW_SCORE = Object.freeze({tempo:80,timeSignature:[4,4],capo:0,sustain:'natural',endingSustain:'natural',instrument:'guitar'});
 export const DEFAULT_PRACTICE = Object.freeze({speed:'1',countIn:false,metronome:false});

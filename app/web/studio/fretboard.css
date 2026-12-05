@@ -1,0 +1,39 @@
+/* A single clear contact, with quiet trails behind it. The neck stays physical. */
+:root[data-edition="studio"] .next-fret-echoes {pointer-events:none}
+:root[data-edition="studio"] .next-fret-echo {fill:#dce9fb;stroke:none}
+:root[data-edition="studio"] .next-fret-echo[data-echo-kind="bend"] {fill:#eee6cf}
+:root[data-edition="studio"] body[data-next-fret-visible="true"] main {--next-fret-height:188px}
+:root[data-edition="studio"] body[data-next-fret-visible="true"] main:has(#next-fretboard[data-expanded="true"]) {--next-fret-height:240px}
+:root[data-edition="studio"] #next-fretboard>svg {height:146px}
+:root[data-edition="studio"] #next-fretboard[data-expanded="true"]>svg {height:198px}
+:root[data-edition="studio"] .next-fret-contour,
+:root[data-edition="studio"] .next-fret-hit,
+:root[data-edition="studio"] .next-fret-cell {display:none}
+:root[data-edition="studio"] .next-fret-note .next-fret-dot {
+  fill:#f5f2e9;stroke:#fffdf5;stroke-width:1;
+  filter:drop-shadow(0 1px 2px #080d1870)
+}
+:root[data-edition="studio"] .next-fret-note[data-moving="true"] .next-fret-dot {fill:#e2edf9;stroke:#f4f9ff}
+:root[data-edition="studio"] .next-fret-note .next-fret-digit {
+  fill:#263140;stroke:none;paint-order:normal;dominant-baseline:central;
+  font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;font-size:11px;font-weight:700;
+  font-variant-numeric:tabular-nums;letter-spacing:-.3px
+}
+:root[data-edition="studio"] #next-fretboard[data-expanded="true"] .next-fret-digit {font-size:12.5px}
+:root[data-edition="studio"] .next-fret-press-ring {stroke:#f5f3e8;stroke-width:1;fill:none}
+:root[data-edition="studio"] .next-fret-origin {
+  fill:none;stroke:#eee8d5;stroke-width:1;stroke-dasharray:none
+}
+:root[data-edition="studio"] .next-fret-bend-link {stroke:#f4edcf;stroke-width:1;stroke-linecap:round}
+:root[data-edition="studio"] .next-fret-technique {
+  fill:#f0e1ba;font-family:"Segoe UI",sans-serif;font-size:8px;font-weight:600;
+  stroke:#302d28;stroke-width:2;paint-order:stroke
+}
+:root[data-edition="studio"] .next-trail-outline {stroke:#111820;stroke-width:3.8;opacity:.4}
+:root[data-edition="studio"] .next-route-path {
+  stroke:color-mix(in srgb,var(--ui-accent) 32%,#dae7f9);stroke-width:1.7;
+  stroke-dasharray:2 5;stroke-linecap:round;marker-end:none
+}
+:root[data-edition="studio"] .next-route-slide {stroke:#d3e6fb;stroke-width:2.5;stroke-dasharray:none}
+:root[data-edition="studio"] .next-route-hammer,:root[data-edition="studio"] .next-route-pull {stroke:#dcccab;stroke-width:1.8;stroke-dasharray:none}
+:root[data-edition="studio"] .next-string-label.is-current,:root[data-edition="studio"] .next-fret-label.is-current {font-weight:650}

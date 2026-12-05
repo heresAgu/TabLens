@@ -87,3 +87,8 @@ Thumbs.db
 .pytest_cache/
 playwright-report/
 test-results/
+
+# Static web build, Vercel metadata, and local audio release archives
+/dist/
+/.vercel/
+/.release/

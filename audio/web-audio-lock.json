@@ -1,0 +1,63 @@
+{
+  "schema": "tablens.web-audio-lock.v1",
+  "repository": "heresAgu/TabLens",
+  "version": "web-audio-v1-20261205",
+  "packs": [
+    {
+      "id": "electric",
+      "url": "https://github.com/heresAgu/TabLens/releases/download/web-audio-v1-20261205/electric.zip",
+      "sha256": "be16313d44da0d50287a10bc9f852966286fbc39f77d6b1e518168436ab5b193",
+      "bytes": 128079709
+    },
+    {
+      "id": "electric-direct",
+      "url": "https://github.com/heresAgu/TabLens/releases/download/web-audio-v1-20261205/electric-direct.zip",
+      "sha256": "52eba710a657adf6a3a9362b0d2cbc59bcb9d33a1cf8984497aa19077879eb6c",
+      "bytes": 275564733
+    },
+    {
+      "id": "electric-lespaul-bridge",
+      "url": "https://github.com/heresAgu/TabLens/releases/download/web-audio-v1-20261205/electric-lespaul-bridge.zip",
+      "sha256": "05ca5897f01db0ecc5bc3dc18b49aa199062580890b520343230605ecc06ee10",
+      "bytes": 45927376
+    },
+    {
+      "id": "electric-lespaul-neck",
+      "url": "https://github.com/heresAgu/TabLens/releases/download/web-audio-v1-20261205/electric-lespaul-neck.zip",
+      "sha256": "0303b939fe21b2a18085b8c5c6714800cf55d4f5a218a38e16823e01ba49ad13",
+      "bytes": 46655867
+    },
+    {
+      "id": "electric-nam",
+      "url": "https://github.com/heresAgu/TabLens/releases/download/web-audio-v1-20261205/electric-nam.zip",
+      "sha256": "2ee4d23d9e3a8ad6c008e7b4fd434f0d15b05b49fe22fa2953d788bff856d2fc",
+      "bytes": 713154
+    },
+    {
+      "id": "electric-tele",
+      "url": "https://github.com/heresAgu/TabLens/releases/download/web-audio-v1-20261205/electric-tele.zip",
+      "sha256": "e8c499e462868dec0d038fca62f4ce4c4b55fc3e96b8932576748cfd68375dff",
+      "bytes": 44542152
+    },
+    {
+      "id": "electric-tele-bridge",
+      "url": "https://github.com/heresAgu/TabLens/releases/download/web-audio-v1-20261205/electric-tele-bridge.zip",
+      "sha256": "00b7d47e2fcc36592b347cb32c86d075d3d61bba135be111b3f95de41fa40ed6",
+      "bytes": 45444147
+    },
+    {
+      "id": "steel",
+      "url": "https://github.com/heresAgu/TabLens/releases/download/web-audio-v1-20261205/steel.zip",
+      "sha256": "467d4d8f57ebf542be87301c642bc47b45d070c63276992c912abe55636ad61a",
+      "bytes": 661510763
+    }
+  ],
+  "sources": [
+    {
+      "id": "gpl-sources",
+      "url": "https://github.com/heresAgu/TabLens/releases/download/web-audio-v1-20261205/web-audio-gpl-sources.zip",
+      "sha256": "61259653e77d1fab6bb188f878ffedc216f02ab03d7628ff18dfd8aac6c397a9",
+      "bytes": 86840099
+    }
+  ]
+}

@@ -431,7 +431,7 @@ export class Player {
   }
   pause() {
     if (this.state !== 'playing') return;
-    this.offset = this.context.currentTime - this.origin;
+    this.offset = Math.max(this.offset,this.context.currentTime - this.origin);
     this.generation++; this.silence(); this.state = 'paused'; this.tick();
   }
   refreshInstrumentPlan() {
@@ -447,14 +447,44 @@ export class Player {
     const plan = voicePlan(data, options, this.instrument.naturalDuration);
     return this.instrument.shapePlan?.(plan, data, options) ?? plan;
   }
+  async seek(seconds, {data=this.data, options=this.options, resume=this.state==='playing'} = {}) {
+    if(!Number.isFinite(seconds))throw new Error('播放位置须为有限秒数');
+    if(!data||!Array.isArray(data.events)||!Number.isFinite(data.total)||data.total<=0||!Number.isFinite(data.bpm)||data.bpm<=0)
+      throw new Error('请先提供有效的播放时间轴');
+    const nextOptions=options??{};
+    let target=Math.min(data.total,Math.max(0,seconds));
+    // A loop has no terminal frame. A normal seek to the end remains paused
+    // at total, rather than unexpectedly starting the final note's tail.
+    if(nextOptions.loop&&target===data.total)target=0;
+    const plan=this.plannedVoices(data,nextOptions);
+    const generation=++this.generation;
+    this.silence();this.state='paused';this.data=data;this.options=nextOptions;this.offset=target;
+    this.plan=plan;
+    this.noteFinish=Math.max(data.total,...plan.map(voice=>voice.end));
+    this.finish=this.noteFinish+(this.instrument.tailDuration?.()??0);
+    this.cycle=0;this.nextVoice=0;this.nextClick=Math.ceil(target/(60/data.bpm));
+    this.tick();
+    // play() already knows how to restore samples/techniques at a paused
+    // offset. No AudioContext is needed for a paused/stopped seek.
+    if(resume&&target<data.total&&generation===this.generation)await this.play(data,nextOptions);
+  }
   async play(data, options = {}) {
     const resuming = this.state === 'paused';
     this.silence();
     const generation = ++this.generation;
-    const context = await this.audio();
-    const graceSamples = data.events.flatMap(event => (event.graces ?? [])
-      .flatMap((grace,index) => grace ? [{midi:[grace.midi], strings:[grace.string], dynamics:[event.dynamics?.[index]]}] : []));
-    await this.instrument.prepare?.(context, [...data.events, ...graceSamples],this.master??context.destination);
+    let context;
+    try {
+      context = await this.audio();
+      if(generation!==this.generation)return;
+      const graceSamples = data.events.flatMap(event => (event.graces ?? [])
+        .flatMap((grace,index) => grace ? [{midi:[grace.midi], strings:[grace.string], dynamics:[event.dynamics?.[index]]}] : []));
+      await this.instrument.prepare?.(context, [...data.events, ...graceSamples],this.master??context.destination);
+    } catch(error) {
+      // A later seek/stop owns the transport. Stale preparation failures
+      // must not interrupt it or revive its previous voices.
+      if(generation!==this.generation)return;
+      throw error;
+    }
     if (generation !== this.generation) return;
     if (!resuming) {
       this.data = data; this.options = options;
@@ -511,7 +541,9 @@ export class Player {
   }
   tick() {
     if(this.state==='playing')this.finish=this.noteFinish+(this.instrument.tailDuration?.()??0);
-    const elapsed = this.state === 'playing' ? this.context.currentTime - this.origin : this.offset;
+    // The audio origin includes a 35ms scheduling lead. Keep the playhead at
+    // its requested offset until sound starts, especially at a bar boundary.
+    const elapsed = this.state === 'playing' ? Math.max(this.offset,this.context.currentTime - this.origin) : this.offset;
     const time = elapsed < 0 ? 0 : this.options?.loop ? elapsed % this.data.total : elapsed;
     if (this.state === 'playing' && !this.options.loop && elapsed >= this.finish) {
       const total = this.data.total;

@@ -1,3 +1,6 @@
+import {uiKey,interfaceName,uiEdition,isWebEdition} from './ui-context.js';
+import {platformFetch} from './platform-api.js';
+import {webImportDialog} from './v4/import-dialog.js';
 import {clone, validate, importScore, locate, setNote, removeNote, toggleRest, addPosition, removePosition, portable, eventRange, setEventDynamics, applyMelodySustain, mergePosition, splitPosition, timingWarning, acceptRecognition, appendRecognition, newScore, insertMeasure, removeMeasure} from './core.js';
 import {setupWorkspace,selectEditorTab,syncEditorEffects} from './workspace.js';
 import {setupLayout} from './layout.js';
@@ -10,6 +13,7 @@ import {storeDraft,getDraft,listDrafts,removeDraft,updateDraftRecord,rememberSav
 import {recognitionDialog} from './recognition.js';
 import {renderTab, renderSource, renderSourceRow, updatePlayhead} from './tab.js';
 import {createSourceViewport} from './source-viewport.js';
+import {setupPracticeReader} from './practice-reader.js';
 import {collectReview,reviewSnapshot} from './review.js';
 import {Player, timeline, pitches, suggestedStrumSpread, suggestedStrumDynamic, effectiveDynamicLevel,sustainMode,scoreArticulations} from './playback.js';
 import {articulationLabel} from './articulation.js';
@@ -27,9 +31,10 @@ import {CHORD_PRESETS, applyChordPreset, copyChordToNext} from './chords.js';
 import {showChordDiagram, closeChordDiagram} from './chord-diagram.js';
 
 const $ = selector => document.querySelector(selector);
+let nextLibrarySidebar=null;
 setupWorkspace();
 const layout=setupLayout();
-const SOURCE_VIEW_KEY='tablens.sourceView.v1';
+const SOURCE_VIEW_KEY=uiKey('tablens.sourceView.v1');
 let savedSourceView={};
 try{savedSourceView=JSON.parse(localStorage.getItem(SOURCE_VIEW_KEY))??{};}catch{}
 const sourceView={
@@ -49,24 +54,26 @@ for (const name of Object.keys(CHORD_PRESETS)) {
   const option = document.createElement('option'); option.value = name; option.textContent = name;
   $('#chord-preset').append(option);
 }
-const CACHE = 'tablens.workspace.v1';
-const ACTIVE_DRAFT = 'tablens.activeDraft.v1';
-const OPEN_TABS = 'tablens.openTabs.v1';
+const CACHE = uiKey('tablens.workspace.v1');
+const ACTIVE_DRAFT = uiKey('tablens.activeDraft.v1');
+const OPEN_TABS = uiKey('tablens.openTabs.v1');
 const sessions = new Map();
 let sessionOrder = [], activeSessionId = null;
 let draftGeneration = 0;
 const pendingDraftWrites = new Map();
-const SAMPLE_CACHE = 'tablens.sample.';
-const SAMPLE_DRAFT_CACHE = 'tablens.sampleDraft.';
+const SAMPLE_CACHE = uiKey('tablens.sample.');
+const SAMPLE_DRAFT_CACHE = uiKey('tablens.sampleDraft.');
 let score, selected, wholePage = false, undo = [], redo = [], noticeTimer;
 const bendEditor=createBendEditor({getScore:()=>score,getSelection:()=>selected,commit:change=>commit(change)});
 let playingEvent = null, playbackView = null;
+let seekTimelineCache=null,seekResumeIntent=null,seekAction=0,playAction=0,playPending=false,pendingPlay=null;
 let rowKey=null,nextRowKey=null,rowDirty=true;
 let reviewNavigation=[],reviewCursorKey=null;
 let practiceScoreId = null;
 let practiceMeasures = '', saving = false;
 const clockLabel = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const player = new Player(view => {
+  if(view.state==='stopped'){seekResumeIntent=null;seekAction++;playAction++;playPending=false;pendingPlay=null;}
   playbackView = view;
   $('#play-status').classList.remove('is-quiet');
   $('#play').textContent = view.state === 'playing' ? 'Ⅱ 暂停' : view.state === 'paused' ? '▶ 继续' : '▶ 播放';
@@ -78,12 +85,18 @@ const player = new Player(view => {
   } else if (view.countIn) {
     $('#play-status').textContent = `${view.state === 'paused' ? '已暂停 · ' : ''}准备，倒数 ${view.countIn} 拍…`;
   } else if (view.tail) {
-    $('#play-status').textContent = view.state === 'paused' ? '已暂停 · 尾音' : '演奏结束，尾音自然衰减中…';
+    $('#play-status').textContent = view.state === 'paused' ? (player.offset===player.data?.total?'已到结尾':'已暂停 · 尾音') : '演奏结束，尾音自然衰减中…';
   } else if (score) {
     readiness();
     displaySource(selected);
   }
   playingEvent = view.event?.id ?? null;
+  if(interfaceName==='next'){
+    const elapsed=player.state==='playing'?Math.max(player.offset,player.context.currentTime-player.origin):player.offset;
+    const animationTime=player.options?.loop&&player.data?.total>0&&elapsed>=0?elapsed%player.data.total:elapsed;
+    document.dispatchEvent(new CustomEvent('tablens:playback-view',{detail:{view,score,plan:player.plan,timeline:player.data,animationTime}}));
+  }
+  if(uiEdition==='studio'&&view.state==='stopped')publishSeekState();
 });
 const instruments = setupInstruments({player,select:$('#instrument'),status:$('#sound-status'),
   defaultSelect:$('#default-score-instrument'),onChange:id=>commit(()=>{score.instrument=id;})});
@@ -99,6 +112,10 @@ function loopTuneSelection() {
   $('#play').click();notify(`循环调音：第 ${from+1}–${to+1} 小节`);
 }
 const renderVolume=setupVolume({player,getScore:()=>score,getSelection:()=>selected,commit});
+const practiceReader=setupPracticeReader({root:$('.workspace'),
+  onSelect:measure=>{const first=measure.events[0];
+    if(first)choose(first.id,null,1,false,'position');else{chooseMeasure(measure);render();}},
+  onPlay:()=>$('#play').click(),onError:notify});
 
 function readiness() {
   const from = Number($('#range-from').value || 0), to = Number($('#range-to').value || score.measures.length - 1);
@@ -107,7 +124,96 @@ function readiness() {
   const unknown = events.filter(e => e.notes.some(n => n.fret === null) || (!e.notes.length && e.kind !== 'rest')).length;
   $('#play-status').classList.toggle('is-quiet',!!events.length&&!missing&&!unknown);
   $('#play-status').textContent = !events.length ? '空小节：点击左侧弦线添加演奏位置，再填写品位。' : missing || unknown ? `${missing} 处节奏待设 · ${unknown} 处音符待确认。点击播放可定位首个问题。` : '已可播放 · 同一列可同时弹，也可设置扫弦。';
+  if(uiEdition==='studio')publishSeekState();
 }
+
+function seekData() {
+  // Once a section has started, the slider describes that same section,
+  // including "play from selection". Stop/range edits clear Player.data.
+  if(playPending&&pendingPlay)return pendingPlay.data;
+  if(player.data)return player.data;
+  if(!score)throw new Error('请先打开乐谱');
+  const bpm=Number($('#tempo').value)*Number($('#speed').value);
+  const from=Number($('#range-from').value),to=Number($('#range-to').value);
+  const key=[score.modifiedAt,bpm,from,to].join('|');
+  if(seekTimelineCache?.score===score&&seekTimelineCache.key===key){
+    if(seekTimelineCache.error)throw seekTimelineCache.error;
+    return seekTimelineCache.data;
+  }
+  try{
+    const data=timeline(score,bpm,{from,to});seekTimelineCache={score,key,data};return data;
+  }catch(error){seekTimelineCache={score,key,error};throw error;}
+}
+
+function publishSeekState() {
+  const detail={scoreId:score?.id,total:0,time:0,enabled:false,reason:'',state:player.state,reset:player.state==='stopped'&&!player.data&&!playPending};
+  try{
+    const data=seekData();
+    if(!(data.total>0)||!data.events.length)throw new Error('添加音符和节奏后可定位播放');
+    detail.total=data.total;detail.time=Math.max(0,Math.min(data.total,playPending&&pendingPlay?pendingPlay.time:player.data?playbackView?.time??0:0));detail.enabled=true;
+  }catch(error){detail.reason=error.message;}
+  $('#play-time').textContent=`${clockLabel(detail.time)} / ${clockLabel(detail.total)}`;
+  document.dispatchEvent(new CustomEvent('tablens:seek-state',{detail}));
+}
+
+async function startPlayer(data,options,at=null) {
+  const action=++playAction;playPending=true;
+  pendingPlay={data,options,time:at??(player.state==='paused'?playbackView?.time??0:0)};
+  if(uiEdition==='studio')publishSeekState();
+  try{return await (at===null?player.play(data,options):player.seek(at,{data,options,resume:true}));}
+  finally{if(action===playAction){playPending=false;pendingPlay=null;if(uiEdition==='studio')publishSeekState();}}
+}
+
+async function seekToFraction(fraction) {
+  if(!Number.isFinite(fraction))throw new Error('播放位置无效');
+  const data=seekData();if(!(data.total>0))throw new Error('当前范围没有可播放的位置');
+  const options=playPending&&pendingPlay?pendingPlay.options:player.data?player.options:{loop:$('#loop').checked,countIn:$('#count-in').checked,metronome:$('#metronome').checked,
+    sustain:score.sustain??'natural',endingSustain:score.endingSustain??'natural'};
+  const action=++seekAction,resume=seekResumeIntent??(player.state==='playing'||playPending);
+  seekResumeIntent=resume;playAction++;playPending=false;pendingPlay=null;
+  try{
+    await player.seek(Math.max(0,Math.min(1,fraction))*data.total,{data,options,resume});
+    if(action===seekAction){
+      const target=playbackView?.event??(player.offset===data.total?data.events.at(-1):null);
+      if(target)revealSeekPosition(target);
+    }
+  }finally{
+    if(action===seekAction){seekResumeIntent=null;publishSeekState();}
+  }
+}
+
+function revealSeekPosition(event) {
+  // Seeking is explicit navigation, even when automatic scrolling was paused
+  // for manual browsing. Reveal once without changing that follow preference.
+  displaySource({eventId:event.id,noteId:null});
+  const tab=$('#tab-view'),cell=tab.querySelector(`[data-event="${CSS.escape(event.id)}"]`);
+  const card=cell?.closest('.measure-card');
+  if(card&&tab.clientHeight&&tab.clientWidth){
+    const bounds=card.getBoundingClientRect(),viewport=tab.getBoundingClientRect();
+    if(bounds.top<viewport.top||bounds.bottom>viewport.bottom)tab.scrollTop+=bounds.top-viewport.top-12;
+    const strip=cell.closest('.tab-scroll');
+    if(strip&&strip.scrollWidth>strip.clientWidth){
+      const rect=cell.getBoundingClientRect(),view=strip.getBoundingClientRect();
+      if(rect.left<view.left||rect.right>view.right)strip.scrollLeft+=rect.left-view.left-strip.clientWidth/2;
+    }
+  }
+  if(document.body.dataset.readerActive==='true'){
+    const measure=score.measures.find(item=>item.events.some(position=>position.id===event.id));
+    const row=measure&&document.querySelector(`.reader-measure[data-measure-id="${CSS.escape(measure.id)}"]`)?.closest('.reader-row');
+    const viewport=$('#reader-viewport');
+    if(row&&viewport){
+      const rect=row.getBoundingClientRect(),box=viewport.getBoundingClientRect();
+      if(rect.top<box.top||rect.bottom>box.bottom)viewport.scrollTop+=rect.top-box.top-12;
+    }
+  }
+}
+
+if(uiEdition==='studio')document.addEventListener('tablens:seek-request',event=>{
+  const request=event.detail;if(!request||typeof request!=='object')return;
+  request.promise=seekToFraction(request.fraction).catch(error=>{
+    if(error.eventId)choose(error.eventId,null);notify(error.message);throw error;
+  });
+});
 
 function resetPracticeRange() {
   practiceScoreId = score.id;
@@ -143,6 +249,7 @@ function notify(message) {
 }
 
 function stash() {
+  seekTimelineCache=null;
   score.modifiedAt??=new Date().toISOString();
   const generation=++draftGeneration,identifier=score.id;
   const snapshot=JSON.stringify(score),large=snapshot.length>2_000_000;
@@ -235,6 +342,7 @@ function renderTabs() {
     entry.addEventListener('click',()=>activateSession(id));openList.append(entry);
   }
   filterFileSidebar();
+  nextLibrarySidebar?.syncActive();
 }
 
 function activateSession(id) {
@@ -270,7 +378,7 @@ function setFileSidebarOpen(open,pane='files') {
   const sidebar=$('#files-sidebar');
   sidebar.hidden=!open;
   sidebar.dataset.pane=pane;
-  $('#sidebar-title').textContent=pane==='measures'?'小节':'文件';
+  $('#sidebar-title').textContent=pane==='measures'?'小节':interfaceName==='next'?'乐谱库':'文件';
   $('#sidebar-files-content').hidden=pane!=='files';
   $('#sidebar-measures-content').hidden=pane!=='measures';
   if(!open||pane!=='measures')$('#sidebar-measure-list').replaceChildren();
@@ -397,6 +505,9 @@ function moveScoreSelection(direction) {
 function displaySource(selection=selected) {
   const measure=score.measures.find(m=>m.id===selection?.measureId||m.events.some(e=>e.id===selection?.eventId));
   const practice=document.body.dataset.layout==='practice';
+  const reading=practice&&document.body.dataset.practiceView==='reader'&&score.sources.some(page=>page.dataUrl||page.url);
+  practiceReader.update({score,rows:reading?sourceRows():[],measure,enabled:reading});
+  if(reading){document.body.dataset.practiceSource='available';return;}
   const row=practice&&getSourceFollowMode()==='row'?
     sourceRows().find(item=>item.measureIds.includes(measure?.id)):null;
   const hasImage=sourceViewport.show(()=>row?
@@ -598,6 +709,7 @@ function render() {
   $('#play-selected').disabled=!selected?.eventId;
   if (player.state === 'stopped') readiness();
   displaySource();
+  if(interfaceName==='next')document.dispatchEvent(new CustomEvent('tablens:score-view',{detail:{score,selection:selected}}));
   const measure=currentMeasure();
   for(const id of ['measure-before','measure-after','measure-copy','measure-delete'])$('#'+id).disabled=!measure;
   const found = selected ? locate(score, selected.eventId, selected.noteId) : null;
@@ -788,6 +900,7 @@ function toDataUrl(blob) {
 async function hydrate(document) {
   for (const source of document.sources) {
     if (!source.dataUrl && (source.url?.startsWith('/api/images/') || source.url?.startsWith('/api/recognition/images/'))) {
+      if(isWebEdition)throw new Error('这份乐谱只保留了本机原图地址，请在本地版使用“导出”生成含原图的 JSON 后重新打开');
       const response = await fetch(source.url);
       if (!response.ok) throw new Error('原图无法读取');
       source.dataUrl = await toDataUrl(await response.blob());
@@ -833,7 +946,7 @@ async function loadSample(key) {
     try { replace(await hydrate(importScore(JSON.parse(cached)))); return; }
     catch { localStorage.removeItem(SAMPLE_CACHE + key); }
   }
-  const response = await fetch(`/api/samples/${encodeURIComponent(key)}`);
+  const response = await platformFetch(`/api/samples/${encodeURIComponent(key)}`);
   if (!response.ok) throw new Error('谱例暂时无法打开');
   const document = await hydrate(importScore(await response.json()));
   document.originSample = key;
@@ -873,7 +986,7 @@ async function preserveDraftBeforeReopen(document) {
 }
 
 async function libraryRequest(path,value) {
-  const response=await fetch('/api/library'+path,value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
+  const response=await platformFetch('/api/library'+path,value===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value)});
   const data=await response.json();if(!response.ok)throw new Error(data.error ?? '乐谱库操作失败');return data;
 }
 async function save(document=score) {
@@ -968,7 +1081,58 @@ async function openLibraryRecord(record) {
   return true;
 }
 
+async function trashLibraryRecord(record) {
+  const message='删除《'+record.title+'》？\n文件会移到乐谱库的“回收站”，对应本机暂存也会清除。若正在编辑这份谱，将切换到空白乐谱。';
+  if(!window.confirm(message))return null;
+  const deleted=await libraryRequest('/delete',{recordId:record.id,revision:record.revision});
+  let draftError=false;
+  try{
+    await Promise.allSettled([...(pendingDraftWrites.get(deleted.scoreId)??[])]);
+    await removeDraft(deleted.scoreId);
+  }catch{draftError=true;}
+  forgetSaved(deleted.scoreId);clearDraftCaches(deleted.scoreId);removeSessionFromWorkspace(deleted.scoreId);
+  return {...deleted,draftError};
+}
+
+async function discardLibraryDraft(draft) {
+  const message=`删除《${draft.title}》的本机自动暂存？\n未保存的修改将无法找回；乐谱库中已保存的文件不受影响。`+
+    (score.id===draft.id?'\n当前正在编辑这份谱，删除后将切换到空白乐谱。':'');
+  if(!window.confirm(message))return false;
+  await Promise.allSettled([...(pendingDraftWrites.get(draft.id)??[])]);
+  await removeDraft(draft.id);clearDraftCaches(draft.id);removeSessionFromWorkspace(draft.id);
+  return true;
+}
+
+// Presentation adapter for the new entry; all file operations remain in the
+// application so sidebar navigation uses the same recovery and save rules.
+export function mountLibrarySidebar(mount) {
+  if(interfaceName!=='next')return;
+  nextLibrarySidebar=mount({
+    load:async()=>{
+      const [data,drafts]=await Promise.all([libraryRequest(''),listDrafts()]);
+      return {...data,drafts:drafts.filter(draft=>!isSaved(draft))};
+    },
+    current:()=>({id:score?.id,recordId:score?.libraryRecord?.id,title:score?.title,modifiedAt:score?.modifiedAt,
+      dirty:sessions.get(activeSessionId)?.dirty??false}),
+    show:()=>setFileSidebarOpen(true,'files'),
+    openSaved:openLibraryRecord,
+    openDraft:async draft=>{
+      if(sessions.has(draft.id)){activateSession(draft.id);return;}
+      const latest=await getDraft(draft.id);if(!latest)throw new Error('暂存已不存在，请刷新乐谱库');
+      replace(await hydrate(importScore(latest)));notify('已恢复暂存的修改');
+    },
+    deleteSaved:async record=>{
+      const deleted=await trashLibraryRecord(record);
+      if(deleted)notify(`已移至回收站${deleted.draftError?'；本机暂存清理失败':''}`);
+      return !!deleted;
+    },
+    deleteDraft:async draft=>{const removed=await discardLibraryDraft(draft);if(removed)notify('已删除本机暂存');return removed;}
+  });
+  if(!$('#files-sidebar').hidden)nextLibrarySidebar.refresh();
+}
+
 async function refreshFileSidebar() {
+  if(nextLibrarySidebar)return nextLibrarySidebar.refresh();
   const library=$('#files-library-list'),draftList=$('#files-draft-list');
   try{
     const [data,drafts]=await Promise.all([libraryRequest(''),listDrafts()]);
@@ -999,6 +1163,7 @@ $('#sidebar-measures-tab').addEventListener('click',()=>setFileSidebarOpen(true,
 $('#files-query').addEventListener('input',filterFileSidebar);
 $('#files-manage').addEventListener('click',()=>$('#open-library').click());
 $('#open-library').addEventListener('click',async()=>{
+  if(nextLibrarySidebar){setFileSidebarOpen(true,'files');return;}
   $('#library-dialog').showModal();$('#library-status').textContent='正在读取…';$('#library-filter-result').textContent='';$('#library-list').replaceChildren();
   try {
     const data=await libraryRequest('');$('#library-directory').textContent=data.directory;
@@ -1017,19 +1182,10 @@ $('#open-library').addEventListener('click',async()=>{
       remove.textContent='删除';remove.dataset.deleteLibraryId=record.id;
       remove.title='移到乐谱库回收站';
       remove.addEventListener('click',async()=>{
-        const message='删除《'+record.title+'》？\n文件会移到乐谱库的“回收站”，对应本机暂存也会清除。若正在编辑这份谱，将切换到空白乐谱。';
-        if(!window.confirm(message))return;
-        remove.disabled=true;$('#library-status').textContent='正在移至回收站…';
+        remove.disabled=true;
         try {
-          const deleted=await libraryRequest('/delete',{recordId:record.id,revision:record.revision});
-          let draftError=false;
-          try {
-            await Promise.allSettled([...(pendingDraftWrites.get(deleted.scoreId)??[])]);
-            await removeDraft(deleted.scoreId);
-          }catch{draftError=true;}
-          forgetSaved(deleted.scoreId);
-          clearDraftCaches(deleted.scoreId);
-          removeSessionFromWorkspace(deleted.scoreId);
+          const deleted=await trashLibraryRecord(record);if(!deleted)return;
+          const {draftError}=deleted;
           row.remove();
           $('#library-list').querySelector(`[data-draft-id="${CSS.escape(deleted.scoreId)}"]`)?.closest('.library-row')?.remove();
           applyLibraryFilters();
@@ -1052,15 +1208,9 @@ $('#open-library').addEventListener('click',async()=>{
         remove.textContent='删除暂存';remove.dataset.deleteDraftId=draft.id;
         remove.title='清除浏览器中的这份自动暂存，不删除乐谱库文件';
         remove.addEventListener('click',async()=>{
-          const message=`删除《${draft.title}》的本机自动暂存？\n未保存的修改将无法找回；乐谱库中已保存的文件不受影响。`+
-            (score.id===draft.id?'\n当前正在编辑这份谱，删除后将切换到空白乐谱。':'');
-          if(!window.confirm(message))return;
-          remove.disabled=true;$('#library-status').textContent='正在删除本机暂存…';
+          remove.disabled=true;
           try {
-            await Promise.allSettled([...(pendingDraftWrites.get(draft.id)??[])]);
-            await removeDraft(draft.id);
-            clearDraftCaches(draft.id);
-            removeSessionFromWorkspace(draft.id);
+            if(!await discardLibraryDraft(draft))return;
             row.remove();
             if(!$('#library-list [data-draft-id]'))caption.remove();
             applyLibraryFilters();
@@ -1381,7 +1531,7 @@ $('#time-signature').addEventListener('change', event => {
   commit(() => { score.timeSignature = [Number(match[1]), Number(match[2])]; });
 });
 
-const openRecognition = recognitionDialog(async (candidate, target, append = false) => {
+const openRecognition = (isWebEdition?webImportDialog:recognitionDialog)(async (candidate, target, append = false) => {
   await hydrate(candidate);
   if (target && score.id !== target.scoreId) throw new Error('当前已切换到另一份乐谱，不能局部替换；可作为新谱打开');
   // Validate against the latest score before committing, so conflicts reach the dialog.
@@ -1451,9 +1601,12 @@ $('#apply-duration').addEventListener('click', () => {
 $('#play').addEventListener('click', async () => {
   try {
     if (player.state === 'playing') { player.pause(); return; }
-    if(player.state==='paused'){await player.play(player.data,player.options);return;}
+    if(player.state==='paused'){
+      if(player.offset===player.data.total&&!player.options.loop){await startPlayer(player.data,player.options,0);return;}
+      await startPlayer(player.data,player.options);return;
+    }
     const bpm = Number($('#tempo').value) * Number($('#speed').value);
-    await player.play(timeline(score, bpm, {from: Number($('#range-from').value), to: Number($('#range-to').value)}),
+    await startPlayer(timeline(score, bpm, {from: Number($('#range-from').value), to: Number($('#range-to').value)}),
       {loop: $('#loop').checked, countIn: $('#count-in').checked, metronome: $('#metronome').checked,
         sustain: score.sustain ?? 'natural', endingSustain: score.endingSustain ?? 'natural'});
   } catch (error) {
@@ -1466,7 +1619,7 @@ $('#play-selected').addEventListener('click',async()=>{
     if(!selected?.eventId)return;
     const bpm=Number($('#tempo').value)*Number($('#speed').value);
     const data=timeline(score,bpm,{from:Number($('#range-from').value),to:Number($('#range-to').value),startEventId:selected.eventId});
-    player.stop();await player.play(data,{loop:$('#loop').checked,countIn:$('#count-in').checked,metronome:$('#metronome').checked,
+    player.stop();await startPlayer(data,{loop:$('#loop').checked,countIn:$('#count-in').checked,metronome:$('#metronome').checked,
       sustain:score.sustain??'natural',endingSustain:score.endingSustain??'natural'});
   }catch(error){if(error.eventId)choose(error.eventId,null);notify(error.message);}
 });
@@ -1531,7 +1684,7 @@ $('#file-input').addEventListener('change', async event => {
     const raw = JSON.parse(await file.text());
     const known = String(raw.source_file ?? '').split(/[\\/]/).pop();
     if (!raw.preview_source && ['duvet.png', 'lullaby.jpg'].includes(known)) {
-      const response = await fetch(`/api/samples/${known.startsWith('duvet') ? 'duvet' : 'lullaby'}`);
+      const response = await platformFetch(`/api/samples/${known.startsWith('duvet') ? 'duvet' : 'lullaby'}`);
       if (response.ok) raw.preview_source = (await response.json()).preview_source;
     }
     const document = importScore(raw);
@@ -1620,7 +1773,7 @@ document.addEventListener('keydown', event => {
 async function availableSamples() {
   let samples=[];
   try {
-    const response=await fetch('/api/samples');
+    const response=await platformFetch('/api/samples');
     if(response.ok){
       const data=await response.json();
       if(Array.isArray(data))samples=data;

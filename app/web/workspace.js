@@ -1,3 +1,4 @@
+import {uiKey} from './ui-context.js';
 import {vibratoLabel} from './vibrato.js';
 import {bendLabel} from './bend.js';
 // Layout owns navigation only; existing score and playback controls keep their IDs.
@@ -127,7 +128,7 @@ export function setupWorkspace() {
   const hint=document.createElement('p');hint.textContent='插入、复制和删除均可撤销。复制后保留原图作为参考。';pages.measure.append(hint);
   content.append(...Object.values(pages));selectEditorTab('note');
 
-  const densityKey='tablens.scoreDensity.v1';
+  const densityKey=uiKey('tablens.scoreDensity.v1');
   let density='compact';
   try{const saved=localStorage.getItem(densityKey);if(['standard','compact'].includes(saved))density=saved;}catch{}
   const densityButton=document.createElement('button');densityButton.id='score-density-toggle';densityButton.type='button';

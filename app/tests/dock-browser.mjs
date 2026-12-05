@@ -82,9 +82,11 @@ try{
   assert.equal(await page.locator('.workspace').getAttribute('data-dock-side'),'left');
   assert.equal(await page.locator('.score-panel').getAttribute('data-dock-slot'),'full');
   await page.setViewportSize({width:800,height:900});
+  await page.locator('#dock-layout-preset').waitFor({state:'hidden'});
   assert.equal(await page.locator('#dock-layout-preset').isVisible(),false);
   assert.equal(await page.locator('.score-panel').isVisible(),true);
   await page.setViewportSize({width:1440,height:900});
+  await page.locator('#dock-layout-preset').waitFor({state:'visible'});
   assert.equal(await page.locator('#dock-layout-preset').isVisible(),true);
   const blank={...fixture,id:'no-source-dock',title:'无原图谱',sources:[],
     measures:[{id:'blank',number:1,events:[],issues:[]}]};

@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test app/tests/expressive-import.test.js app/tests/vibrato.test.js app/tests/articulation.test.js app/tests/agent-format.test.js app/tests/core.test.js app/tests/playback.test.js app/tests/guitar.test.js app/tests/instrument-bank.test.js app/tests/electric-amp.test.js app/tests/tone-studio.test.js app/tests/dynamics.test.js app/tests/recognition.test.js app/tests/notation.test.js app/tests/selection.test.js app/tests/techniques.test.js app/tests/ornaments.test.js app/tests/chords-strum.test.js app/tests/review.test.js app/tests/coverage.test.js",
+    "test:practice-layout": "node app/tests/practice-layout-browser.mjs",
+    "test:studio": "node app/tests/studio-browser.mjs",
+    "test:next-ui": "node app/tests/next-ui-browser.mjs",
+    "test:next-library": "node app/tests/next-library-browser.mjs",
+    "test": "node --test app/tests/sample-seek.test.js app/tests/player-seek.test.js app/tests/practice-layout.test.js app/tests/compact-rhythm.test.js app/tests/fretboard.test.js app/tests/expressive-import.test.js app/tests/vibrato.test.js app/tests/articulation.test.js app/tests/agent-format.test.js app/tests/core.test.js app/tests/playback.test.js app/tests/guitar.test.js app/tests/instrument-bank.test.js app/tests/electric-amp.test.js app/tests/tone-studio.test.js app/tests/dynamics.test.js app/tests/recognition.test.js app/tests/notation.test.js app/tests/selection.test.js app/tests/techniques.test.js app/tests/ornaments.test.js app/tests/chords-strum.test.js app/tests/review.test.js app/tests/coverage.test.js",
     "test:ui": "node app/tests/browser.mjs",
     "test:workspace": "node app/tests/workspace-browser.mjs",
     "test:direct": "node app/tests/direct-browser.mjs",
@@ -43,7 +47,11 @@
     "test:pickups": "node app/tests/pickups-browser.mjs",
     "test:tone-mode": "node app/tests/tone-mode-browser.mjs",
     "test:tone-studio": "node app/tests/tone-studio-browser.mjs",
-    "test:neural-amp": "node app/tests/neural-amp-browser.mjs"
+    "test:neural-amp": "node app/tests/neural-amp-browser.mjs",
+    "build:v4": "node scripts/build-v4.mjs",
+    "preview:v4": "node scripts/preview-v4.mjs",
+    "test:v4-storage": "node app/tests/v4-storage-browser.mjs",
+    "test:v4": "node app/tests/v4-browser.mjs"
   },
   "devDependencies": {
     "playwright": "^1.63.0"

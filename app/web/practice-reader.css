@@ -1,0 +1,91 @@
+/* Continuous source reader: cropped systems, in performance order. */
+.practice-reader { display: none; min-width: 0; min-height: 0; overflow: hidden; }
+.practice-reader[hidden] { display: none!important; }
+body[data-reader-active="true"] .workspace { display: flex!important; gap: 0; }
+body[data-reader-active="true"] .workspace > .score-panel,
+body[data-reader-active="true"] .workspace > .workspace-resizer,
+body[data-reader-active="true"] .workspace > .side-column,
+body[data-reader-active="true"] .workspace .source-panel,
+body[data-reader-active="true"] .workspace .editor-panel { display: none!important; }
+body[data-reader-active="true"] .practice-reader {
+  display: flex; flex-direction: column; width: 100%; flex: 1; grid-column: 1/-1;
+}
+.reader-toolbar {
+  display: flex; align-items: center; gap: 12px; flex: none; min-height: 39px;
+  padding: 4px 10px; border-bottom: 1px solid var(--ui-border);
+  background: var(--ui-surface); color: var(--ui-strong);
+}
+.reader-title { margin: 0; font-size: 13px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-position { flex: none; font-size: 11px; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
+.reader-controls { margin-left: auto; display: flex; align-items: center; gap: 3px; flex: none; }
+.reader-controls button { padding: 5px 8px; background: transparent; border-color: transparent; white-space: nowrap; min-height: 28px; }
+.reader-controls button[aria-pressed="true"] { color: var(--ui-accent); background: var(--ui-accent-soft); border-color: var(--ui-accent-border); }
+.reader-zoom-level { min-width: 40px; text-align: center; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ui-muted); }
+.reader-viewport {
+  position: relative; flex: 1; min-height: 0; overflow: auto; padding: 12px;
+  background: #e5e7e6; overscroll-behavior: contain; scrollbar-gutter: stable;
+  touch-action: pan-x pan-y; scroll-behavior: auto;
+}
+:root[data-theme="dark"] .reader-viewport { background: #191919; }
+.reader-viewport:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
+.reader-strip { min-height: 100%; margin: 0 auto; background: #fff; color: #222; padding: 10px 8px 16px; box-sizing: border-box; }
+.reader-row { position: relative; min-width: 0; margin: 0 0 12px; padding: 16px 0 0; }
+.reader-row:last-child { margin-bottom: 0; }
+.reader-row-label { position: absolute; left: 7px; top: 0; color: #6d7870; font: 10px/14px "Segoe UI",sans-serif; pointer-events: none; }
+.reader-image-frame { position: relative; width: 100%; overflow: hidden; }
+.reader-image-frame > svg { display: block; width: 100%; height: auto; pointer-events: none; background: #fff; }
+/* These buttons are transparent hit areas over the image, not UI surfaces.
+   Keep every state independent from the shared light/dark button palette. */
+#practice-reader button.reader-measure,
+#practice-reader button.reader-measure:hover,
+#practice-reader button.reader-measure:active,
+#practice-reader button.reader-measure:focus {
+  position: absolute; top: 0; height: 100%; min-width: 0; padding: 0; margin: 0;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  appearance: none; transition: none; -webkit-tap-highlight-color: transparent;
+}
+#practice-reader button.reader-measure.reader-current {
+  box-shadow: inset 0 -3px #d69939;
+}
+#practice-reader button.reader-measure:focus-visible { outline-offset: -3px; }
+.reader-placeholder { display: block; width: 100%; padding: 24px; font-size: 12px; color: #68706c; background: #f5f6f5; border: 1px dashed #c4cbc7; }
+.reader-empty { margin: 24px; color: var(--ui-muted); }
+body[data-reader-active="true"] .bottom-note,
+body[data-reader-active="true"] .practice-panel #preview,
+body[data-reader-active="true"] .practice-panel label:has(#capo),
+body[data-reader-active="true"] .practice-panel #amp-open { display: none; }
+#practice-view.view-priority { min-width: 142px; width: 142px; }
+body[data-reader-active="true"] .practice-panel { padding: 5px 10px; margin-bottom: 5px; }
+body[data-reader-active="true"] .practice-controls { gap: 7px; }
+body[data-reader-active="true"] .practice-controls button { padding: 5px 9px; }
+body[data-reader-active="true"] .practice-panel #play-status { margin: 3px 0 0; }
+@media(min-width:901px) {
+  .score-heading .view-controls { grid-template-columns: max-content 142px; width: max-content; }
+  .score-heading .heading-right { width: auto; flex: none; }
+  body[data-reader-active="true"] .topbar { height: 46px; }
+  body[data-reader-active="true"] .brand-icon { width: 30px; height: 30px; }
+  body[data-reader-active="true"] .brand small { display: none; }
+  body[data-reader-active="true"] main { height: calc(100dvh - 46px); padding: 5px 12px 8px; }
+  body[data-reader-active="true"] .document-bar { min-height: 30px; margin-bottom: 3px; }
+  body[data-reader-active="true"] .score-heading { margin-bottom: 4px; }
+  body[data-reader-active="true"] #score-title { font-size: 17px; }
+  body[data-reader-active="true"] #score-info, body[data-reader-active="true"] #save-state { display: none; }
+}
+body[data-reader-fullscreen="true"] .topbar,
+body[data-reader-fullscreen="true"] .document-bar,
+body[data-reader-fullscreen="true"] .score-heading,
+body[data-reader-fullscreen="true"] #files-sidebar { display: none!important; }
+body[data-reader-fullscreen="true"] main {
+  height: 100dvh; width: 100%; max-width: none; margin: 0!important; padding: 5px 7px;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+body[data-reader-fullscreen="true"] .workspace { flex: 1; min-height: 0; }
+body[data-reader-fullscreen="true"] .practice-panel #play-status.is-quiet { display: none; }
+@media(max-width:900px) {
+  body[data-reader-active="true"] main { display: flex; flex-direction: column; height: calc(100dvh - 70px); overflow: hidden; padding: 6px; }
+  body[data-reader-active="true"] .workspace { flex: 1; min-height: 0; }
+  .reader-toolbar { flex-wrap: wrap; gap: 4px 8px; }
+  .reader-title { flex: 1; }
+  .reader-controls { width: 100%; justify-content: flex-end; }
+}
+@media(prefers-reduced-motion:reduce) { .reader-viewport { scroll-behavior: auto; } }

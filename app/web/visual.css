@@ -234,6 +234,32 @@ body[data-layout="review"][data-score-density="compact"] .measure-card { margin-
 body[data-layout="review"][data-score-density="compact"] .measure-insertion { height: 28px; margin-bottom: 4px; }
 body[data-layout="review"][data-score-density="compact"] .measure-insertion button { width: 27px; height: 27px; font-size: 20px; }
 
+body[data-layout="practice"] #tab-view[data-practice-tab="true"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+}
+#tab-view[data-practice-tab="true"] .measure-card {
+  width: var(--practice-measure-width);
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+#tab-view[data-practice-tab="true"] .measure-head {
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+}
+#tab-view[data-practice-tab="true"] .measure-head > :first-child { flex-shrink: 0; }
+#tab-view[data-practice-tab="true"] .tab-scroll { padding-top: 0; }
+#tab-view[data-practice-tab="true"] .tab-staff { min-width: 0; }
+#tab-view[data-practice-tab="true"] .fret-number { font-size: 16px; }
+body[data-layout="practice"] .score-panel > .panel-heading { padding: 4px 10px; }
+body[data-layout="practice"] .score-panel > .panel-heading h1 { margin-bottom: 0; }
+
 /* Toolbars and tabs use a flat hover/selection treatment. Main actions keep a filled shape. */
 .top-actions button:not(.primary), .history-actions button,
 .editor-tabs button, .settings-tabs button,

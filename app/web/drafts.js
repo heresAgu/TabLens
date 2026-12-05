@@ -1,9 +1,10 @@
+import {draftDatabaseName} from './ui-context.js';
 // Keep drafts per document, so opening another score does not lose a composition.
 let connection;
 const savedInMemory=new Map();
 function database(){
   return connection??=new Promise((resolve,reject)=>{
-    const request=indexedDB.open('tablens-drafts',1);
+    const request=indexedDB.open(draftDatabaseName,1);
     request.onupgradeneeded=()=>request.result.createObjectStore('scores',{keyPath:'id'});
     request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
   });

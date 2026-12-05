@@ -210,7 +210,12 @@ export function createGuitarInstrument(status = () => {}, options = {}) {
   };
   if (options.layered) instrument.shapePlan = (plan, data, settings) => bankVoicePlan(plan, data, settings, options);
   instrument.naturalDuration = (midi, string, velocity = 70) => {
+    // Silent transport previews can precede prepare(), or arrive while another
+    // note's buffer is decoding. Use voicePlan's default allowance until the
+    // recording is available. play() prepares and rebuilds the actual plan.
+    if (!samples?.length) return 3;
     const sample = key(midi, string, velocity), buffer = buffers.get(sample.url);
+    if (!buffer) return 3;
     return buffer.duration / (frequency(midi) / sample.frequency);
   };
   instrument.prepare = async (context, events) => {
